@@ -1,0 +1,503 @@
+const express = require('express');
+const router = express.Router();
+const Room = require('../models/Room');
+const Booking = require('../models/Booking');
+const Inquiry = require('../models/Inquiry');
+const Gallery = require('../models/Gallery');
+const MenuItem = require('../models/MenuItem');
+const StaticContent = require('../models/StaticContent');
+const User = require('../models/User');
+const { protect } = require('../middleware/authMiddleware');
+const { authorize } = require('../middleware/rbacMiddleware');
+const { galleryUpload, roomUpload, menuUpload } = require('../middleware/uploadMiddleware');
+const { notifyBookingConfirmed, notifyBookingRejected } = require('../utils/notifications');
+const cloudinary = require('../config/cloudinary');
+
+// All admin routes require authentication
+router.use(protect);
+
+// ==================== DASHBOARD ====================
+
+router.get('/dashboard', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    const totalBookings = await Booking.countDocuments();
+    const pendingBookings = await Booking.countDocuments({ status: 'Pending Confirmation' });
+    const confirmedBookings = await Booking.countDocuments({ status: 'Confirmed' });
+    const totalRooms = await Room.countDocuments({ type: 'room' });
+    const totalFlats = await Room.countDocuments({ type: 'flat' });
+    const newInquiries = await Inquiry.countDocuments({ status: 'new' });
+    const totalGuests = await User.countDocuments({ role: 'guest' });
+
+    const recentBookings = await Booking.find()
+      .populate('room', 'name type')
+      .sort({ createdAt: -1 })
+      .limit(5);
+
+    res.json({
+      success: true,
+      data: {
+        totalBookings,
+        pendingBookings,
+        confirmedBookings,
+        totalRooms,
+        totalFlats,
+        newInquiries,
+        totalGuests,
+        recentBookings,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== BOOKINGS ====================
+
+// Get all bookings
+router.get('/bookings', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    const { status, sort } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+
+    let query = Booking.find(filter)
+      .populate('user', 'name email phone')
+      .populate('room', 'name type price');
+
+    if (sort === 'oldest') query = query.sort({ createdAt: 1 });
+    else query = query.sort({ createdAt: -1 });
+
+    const bookings = await query;
+    res.json({ success: true, count: bookings.length, data: bookings });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Confirm booking
+router.put('/bookings/:id/confirm', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    if (booking.status !== 'Pending Confirmation') {
+      return res.status(400).json({ success: false, message: 'Booking is not pending' });
+    }
+
+    booking.status = 'Confirmed';
+    await booking.save();
+
+    // Send notifications
+    await notifyBookingConfirmed(booking);
+
+    res.json({ success: true, data: booking, message: 'Booking confirmed and guest notified' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Reject booking
+router.put('/bookings/:id/reject', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    booking.status = 'Rejected';
+    booking.rejectionReason = req.body.reason || 'Payment verification failed';
+    await booking.save();
+
+    await notifyBookingRejected(booking);
+
+    res.json({ success: true, data: booking, message: 'Booking rejected and guest notified' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Complete booking
+router.put('/bookings/:id/complete', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    booking.status = 'Completed';
+    await booking.save();
+    res.json({ success: true, data: booking });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== ROOMS CRUD ====================
+
+router.get('/rooms', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    const rooms = await Room.find({ type: 'room' }).sort({ createdAt: -1 });
+    res.json({ success: true, count: rooms.length, data: rooms });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/rooms', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+  try {
+    const roomData = { ...req.body, type: 'room' };
+    if (req.body.amenities && typeof req.body.amenities === 'string') {
+      roomData.amenities = req.body.amenities.split(',').map(a => a.trim());
+    }
+    if (req.files && req.files.length > 0) {
+      roomData.images = req.files.map(f => ({ url: f.path, publicId: f.filename }));
+    }
+    const room = await Room.create(roomData);
+    res.status(201).json({ success: true, data: room });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/rooms/:id', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+  try {
+    const updateData = { ...req.body };
+    if (req.body.amenities && typeof req.body.amenities === 'string') {
+      updateData.amenities = req.body.amenities.split(',').map(a => a.trim());
+    }
+    if (req.files && req.files.length > 0) {
+      const newImages = req.files.map(f => ({ url: f.path, publicId: f.filename }));
+      const room = await Room.findById(req.params.id);
+      updateData.images = [...(room.images || []), ...newImages];
+    }
+    const room = await Room.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true });
+    if (!room) return res.status(404).json({ success: false, message: 'Room not found' });
+    res.json({ success: true, data: room });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/rooms/:id', authorize('owner', 'manager'), async (req, res, next) => {
+  try {
+    const room = await Room.findById(req.params.id);
+    if (!room) return res.status(404).json({ success: false, message: 'Room not found' });
+
+    // Delete images from Cloudinary
+    if (room.images && room.images.length > 0) {
+      for (const img of room.images) {
+        if (img.publicId) {
+          try { await cloudinary.uploader.destroy(img.publicId); } catch (e) { console.log('Cloudinary delete error:', e); }
+        }
+      }
+    }
+
+    await Room.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Room deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== FLATS CRUD ====================
+
+router.get('/flats', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    const flats = await Room.find({ type: 'flat' }).sort({ createdAt: -1 });
+    res.json({ success: true, count: flats.length, data: flats });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/flats', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+  try {
+    const flatData = { ...req.body, type: 'flat' };
+    if (req.body.amenities && typeof req.body.amenities === 'string') {
+      flatData.amenities = req.body.amenities.split(',').map(a => a.trim());
+    }
+    if (req.files && req.files.length > 0) {
+      flatData.images = req.files.map(f => ({ url: f.path, publicId: f.filename }));
+    }
+    const flat = await Room.create(flatData);
+    res.status(201).json({ success: true, data: flat });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/flats/:id', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+  try {
+    const updateData = { ...req.body };
+    if (req.body.amenities && typeof req.body.amenities === 'string') {
+      updateData.amenities = req.body.amenities.split(',').map(a => a.trim());
+    }
+    if (req.files && req.files.length > 0) {
+      const newImages = req.files.map(f => ({ url: f.path, publicId: f.filename }));
+      const flat = await Room.findById(req.params.id);
+      updateData.images = [...(flat.images || []), ...newImages];
+    }
+    const flat = await Room.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true });
+    if (!flat) return res.status(404).json({ success: false, message: 'Flat not found' });
+    res.json({ success: true, data: flat });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/flats/:id', authorize('owner', 'manager'), async (req, res, next) => {
+  try {
+    const flat = await Room.findById(req.params.id);
+    if (!flat) return res.status(404).json({ success: false, message: 'Flat not found' });
+    if (flat.images && flat.images.length > 0) {
+      for (const img of flat.images) {
+        if (img.publicId) {
+          try { await cloudinary.uploader.destroy(img.publicId); } catch (e) { console.log('Cloudinary delete error:', e); }
+        }
+      }
+    }
+    await Room.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Flat deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== HALL CONFIG ====================
+
+router.get('/hall', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    let hall = await Room.findOne({ type: 'hall' });
+    if (!hall) {
+      hall = await Room.create({
+        name: 'Green Hilton Wedding Hall',
+        type: 'hall',
+        description: 'A beautiful wedding hall with stunning mountain views.',
+        capacity: 500,
+        price: 50000,
+        amenities: ['Sound System', 'Stage', 'Lighting', 'Catering Area', 'Parking'],
+      });
+    }
+    res.json({ success: true, data: hall });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/hall', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+  try {
+    let hall = await Room.findOne({ type: 'hall' });
+    const updateData = { ...req.body, type: 'hall' };
+    if (req.body.amenities && typeof req.body.amenities === 'string') {
+      updateData.amenities = req.body.amenities.split(',').map(a => a.trim());
+    }
+    if (req.files && req.files.length > 0) {
+      const newImages = req.files.map(f => ({ url: f.path, publicId: f.filename }));
+      updateData.images = [...(hall ? hall.images || [] : []), ...newImages];
+    }
+
+    if (hall) {
+      hall = await Room.findByIdAndUpdate(hall._id, updateData, { new: true, runValidators: true });
+    } else {
+      hall = await Room.create(updateData);
+    }
+    res.json({ success: true, data: hall });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== GALLERY ====================
+
+router.get('/gallery', authorize('owner', 'manager'), async (req, res, next) => {
+  try {
+    const images = await Gallery.find().sort({ createdAt: -1 });
+    res.json({ success: true, count: images.length, data: images });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/gallery', authorize('owner', 'manager'), galleryUpload.single('image'), async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: 'Please upload an image' });
+
+    const image = await Gallery.create({
+      imageUrl: req.file.path,
+      publicId: req.file.filename,
+      caption: req.body.caption || '',
+      category: req.body.category || 'other',
+    });
+    res.status(201).json({ success: true, data: image });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/gallery/:id', authorize('owner', 'manager'), async (req, res, next) => {
+  try {
+    const image = await Gallery.findById(req.params.id);
+    if (!image) return res.status(404).json({ success: false, message: 'Image not found' });
+
+    if (image.publicId) {
+      try { await cloudinary.uploader.destroy(image.publicId); } catch (e) { console.log('Cloudinary delete error:', e); }
+    }
+
+    await Gallery.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Image deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== INQUIRIES ====================
+
+router.get('/inquiries', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+    const inquiries = await Inquiry.find(filter).sort({ createdAt: -1 });
+    res.json({ success: true, count: inquiries.length, data: inquiries });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/inquiries/:id', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+  try {
+    const inquiry = await Inquiry.findByIdAndUpdate(
+      req.params.id,
+      { status: req.body.status, staffNotes: req.body.staffNotes },
+      { new: true, runValidators: true }
+    );
+    if (!inquiry) return res.status(404).json({ success: false, message: 'Inquiry not found' });
+    res.json({ success: true, data: inquiry });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== MENU ====================
+
+router.get('/menu', authorize('owner', 'manager'), async (req, res, next) => {
+  try {
+    const items = await MenuItem.find().sort({ category: 1, name: 1 });
+    res.json({ success: true, count: items.length, data: items });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/menu', authorize('owner', 'manager'), menuUpload.single('image'), async (req, res, next) => {
+  try {
+    const itemData = { ...req.body };
+    if (req.file) {
+      itemData.imageUrl = req.file.path;
+      itemData.imagePublicId = req.file.filename;
+    }
+    const item = await MenuItem.create(itemData);
+    res.status(201).json({ success: true, data: item });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/menu/:id', authorize('owner', 'manager'), menuUpload.single('image'), async (req, res, next) => {
+  try {
+    const updateData = { ...req.body };
+    if (req.file) {
+      updateData.imageUrl = req.file.path;
+      updateData.imagePublicId = req.file.filename;
+    }
+    const item = await MenuItem.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true });
+    if (!item) return res.status(404).json({ success: false, message: 'Menu item not found' });
+    res.json({ success: true, data: item });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/menu/:id', authorize('owner', 'manager'), async (req, res, next) => {
+  try {
+    const item = await MenuItem.findById(req.params.id);
+    if (!item) return res.status(404).json({ success: false, message: 'Menu item not found' });
+    if (item.imagePublicId) {
+      try { await cloudinary.uploader.destroy(item.imagePublicId); } catch (e) {}
+    }
+    await MenuItem.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Menu item deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== STATIC CONTENT ====================
+
+router.get('/content/:page', authorize('owner', 'manager'), async (req, res, next) => {
+  try {
+    const content = await StaticContent.findOne({ page: req.params.page });
+    res.json({ success: true, data: content });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/content/:page', authorize('owner', 'manager'), async (req, res, next) => {
+  try {
+    const content = await StaticContent.findOneAndUpdate(
+      { page: req.params.page },
+      { content: req.body.content, updatedBy: req.user._id, updatedAt: Date.now() },
+      { new: true, upsert: true, runValidators: true }
+    );
+    res.json({ success: true, data: content });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== USERS (Owner Only) ====================
+
+router.get('/users', authorize('owner'), async (req, res, next) => {
+  try {
+    const users = await User.find().sort({ createdAt: -1 });
+    res.json({ success: true, count: users.length, data: users });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/users', authorize('owner'), async (req, res, next) => {
+  try {
+    const { name, email, phone, password, role } = req.body;
+    const user = await User.create({ name, email, phone, password, role });
+    res.status(201).json({ success: true, data: { _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/users/:id', authorize('owner'), async (req, res, next) => {
+  try {
+    const { name, email, phone, role } = req.body;
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { name, email, phone, role },
+      { new: true, runValidators: true }
+    );
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    res.json({ success: true, data: user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/users/:id', authorize('owner'), async (req, res, next) => {
+  try {
+    if (req.params.id === req.user._id.toString()) {
+      return res.status(400).json({ success: false, message: 'Cannot delete yourself' });
+    }
+    const user = await User.findByIdAndDelete(req.params.id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    res.json({ success: true, message: 'User deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+module.exports = router;
