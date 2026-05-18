@@ -6,7 +6,8 @@ const Inquiry = require('../models/Inquiry');
 const Gallery = require('../models/Gallery');
 const MenuItem = require('../models/MenuItem');
 const StaticContent = require('../models/StaticContent');
-const { protect } = require('../middleware/authMiddleware');
+const HeroSlide = require('../models/HeroSlide');
+const { protect, optionalProtect } = require('../middleware/authMiddleware');
 const { paymentUpload } = require('../middleware/uploadMiddleware');
 
 // ==================== ROOMS ====================
@@ -137,6 +138,18 @@ router.get('/gallery', async (req, res, next) => {
   }
 });
 
+// ==================== HERO SLIDES ====================
+
+// @route   GET /api/hero-slides
+router.get('/hero-slides', async (req, res, next) => {
+  try {
+    const slides = await HeroSlide.find({ isActive: true }).sort({ order: 1 });
+    res.json({ success: true, count: slides.length, data: slides });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // ==================== STATIC CONTENT ====================
 
 // @route   GET /api/content/:page
@@ -178,17 +191,17 @@ router.post('/inquiries', async (req, res, next) => {
   }
 });
 
-// ==================== BOOKINGS (Auth Required) ====================
+// ==================== BOOKINGS (No Login Required) ====================
 
-// @route   POST /api/bookings
-router.post('/bookings', protect, paymentUpload.single('paymentProof'), async (req, res, next) => {
+// @route   POST /api/bookings — public with optional auth
+router.post('/bookings', optionalProtect, paymentUpload.single('paymentProof'), async (req, res, next) => {
   try {
-    const { room, serviceType, checkIn, checkOut, guests, totalPrice, specialRequests } = req.body;
+    const { room, serviceType, checkIn, checkOut, guests, totalPrice, specialRequests,
+            guestName, guestEmail, guestPhone, guestCnic } = req.body;
 
     const depositAmount = Math.ceil(Number(totalPrice) * 0.25);
 
     const bookingData = {
-      user: req.user._id,
       room,
       serviceType,
       checkIn,
@@ -196,12 +209,18 @@ router.post('/bookings', protect, paymentUpload.single('paymentProof'), async (r
       guests: Number(guests),
       totalPrice: Number(totalPrice),
       depositAmount,
-      guestName: req.user.name,
-      guestEmail: req.user.email,
-      guestPhone: req.user.phone,
+      guestName: guestName || (req.user ? req.user.name : ''),
+      guestEmail: guestEmail || (req.user ? req.user.email : ''),
+      guestPhone: guestPhone || (req.user ? req.user.phone : ''),
+      guestCnic: guestCnic || '',
       specialRequests,
       status: 'Pending Confirmation',
     };
+
+    // Link to user account if logged in
+    if (req.user) {
+      bookingData.user = req.user._id;
+    }
 
     // If file was uploaded (Cloudinary)
     if (req.file) {
@@ -220,7 +239,7 @@ router.post('/bookings', protect, paymentUpload.single('paymentProof'), async (r
   }
 });
 
-// @route   GET /api/bookings/my
+// @route   GET /api/bookings/my — requires login
 router.get('/bookings/my', protect, async (req, res, next) => {
   try {
     const bookings = await Booking.find({ user: req.user._id })

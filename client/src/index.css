@@ -37,10 +37,20 @@
   /* Gradients */
   --gradient-primary: linear-gradient(135deg, #059669, #ff7ea0);
   --gradient-primary-hover: linear-gradient(135deg, #047857, #ff6f94);
-  --gradient-hero: linear-gradient(135deg, rgba(5, 150, 105, 0.85), rgba(255, 126, 160, 0.7));
+  --gradient-hero: linear-gradient(135deg, rgba(5, 150, 105, 0.45), rgba(255, 126, 160, 0.35));
   --gradient-dark: linear-gradient(135deg, #064e3b, #1f2937);
   --gradient-card: linear-gradient(145deg, rgba(255,255,255,0.9), rgba(255,255,255,0.6));
   --gradient-glass: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+
+  /* Semantic backgrounds */
+  --bg-body: #f9fafb;
+  --bg-card: #ffffff;
+  --bg-elevated: #f3f4f6;
+  --bg-inset: #e5e7eb;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --border-color: #e5e7eb;
 
   /* Shadows */
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
@@ -87,18 +97,19 @@ html {
 
 body {
   font-family: var(--font-body);
-  color: var(--gray-800);
-  background-color: var(--gray-50);
+  color: var(--text-primary);
+  background-color: var(--bg-body);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-primary);
   font-weight: 700;
   line-height: 1.2;
-  color: var(--gray-900);
+  color: var(--text-primary);
 }
 
 h1 { font-size: 3rem; }
@@ -237,11 +248,12 @@ ul { list-style: none; }
 
 /* ===== CARDS ===== */
 .card {
-  background: white;
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   overflow: hidden;
   transition: all var(--transition-base);
+  border: 1px solid var(--border-color);
 }
 
 .card:hover {
@@ -285,19 +297,19 @@ ul { list-style: none; }
   display: block;
   font-weight: 600;
   margin-bottom: 0.5rem;
-  color: var(--gray-700);
+  color: var(--text-secondary);
   font-size: 0.9rem;
 }
 
 .form-control {
   width: 100%;
   padding: 0.75rem 1rem;
-  border: 2px solid var(--gray-200);
+  border: 2px solid var(--border-color);
   border-radius: var(--radius-md);
   font-family: var(--font-body);
   font-size: 1rem;
-  color: var(--gray-800);
-  background: white;
+  color: var(--text-primary);
+  background: var(--bg-card);
   transition: all var(--transition-fast);
 }
 
@@ -443,7 +455,7 @@ select.form-control {
 }
 
 .modal-content {
-  background: white;
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 2rem;
   max-width: 550px;
@@ -490,11 +502,11 @@ select.form-control {
 table {
   width: 100%;
   border-collapse: collapse;
-  background: white;
+  background: var(--bg-card);
 }
 
 thead {
-  background: var(--gray-50);
+  background: var(--bg-elevated);
 }
 
 th {
@@ -504,14 +516,15 @@ th {
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--gray-600);
-  border-bottom: 2px solid var(--gray-200);
+  color: var(--text-muted);
+  border-bottom: 2px solid var(--border-color);
 }
 
 td {
   padding: 1rem;
-  border-bottom: 1px solid var(--gray-100);
+  border-bottom: 1px solid var(--border-color);
   font-size: 0.95rem;
+  color: var(--text-secondary);
 }
 
 tbody tr:hover {
@@ -558,8 +571,9 @@ tbody tr:hover {
   z-index: var(--z-navbar);
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--gray-100);
+  border-bottom: 1px solid var(--border-color);
   padding: 0 1.5rem;
+  transition: background-color 0.3s ease;
 }
 
 .navbar-inner {
@@ -616,10 +630,10 @@ tbody tr:hover {
   top: calc(100% + 0.5rem);
   left: 50%;
   transform: translateX(-50%);
-  background: white;
+  background: var(--bg-card);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-xl);
-  border: 1px solid var(--gray-100);
+  border: 1px solid var(--border-color);
   min-width: 180px;
   padding: 0.5rem;
   z-index: var(--z-dropdown);
@@ -684,7 +698,7 @@ tbody tr:hover {
     top: 70px;
     left: 0;
     right: 0;
-    background: white;
+    background: var(--bg-card);
     flex-direction: column;
     padding: 1rem;
     box-shadow: var(--shadow-lg);
@@ -704,7 +718,7 @@ tbody tr:hover {
     transform: none;
     box-shadow: none;
     border: none;
-    background: var(--gray-50);
+    background: var(--bg-elevated);
     margin-top: 0.25rem;
   }
 }
@@ -845,13 +859,13 @@ tbody tr:hover {
 }
 
 .service-card {
-  background: white;
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 2rem;
   text-align: center;
   box-shadow: var(--shadow-md);
   transition: all var(--transition-base);
-  border: 1px solid var(--gray-100);
+  border: 1px solid var(--border-color);
 }
 
 .service-card:hover {
@@ -975,7 +989,7 @@ tbody tr:hover {
 }
 
 .booking-sidebar {
-  background: white;
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 2rem;
   box-shadow: var(--shadow-lg);
@@ -1057,7 +1071,7 @@ tbody tr:hover {
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.5rem;
-  background: white;
+  background: var(--bg-card);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   transition: all var(--transition-fast);
@@ -1092,11 +1106,11 @@ tbody tr:hover {
   justify-content: center;
   align-items: center;
   padding: 2rem;
-  background: var(--gray-50);
+  background: var(--bg-body);
 }
 
 .auth-box {
-  background: white;
+  background: var(--bg-card);
   border-radius: var(--radius-xl);
   padding: 3rem;
   width: 100%;
@@ -1140,7 +1154,7 @@ tbody tr:hover {
   gap: 1.5rem;
   margin-bottom: 2rem;
   padding: 2rem;
-  background: white;
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
 }
@@ -1220,7 +1234,7 @@ tbody tr:hover {
   margin-left: 260px;
   flex: 1;
   padding: 2rem;
-  background: var(--gray-50);
+  background: var(--bg-body);
   min-height: 100vh;
 }
 
@@ -1244,7 +1258,7 @@ tbody tr:hover {
 }
 
 .stat-card {
-  background: white;
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   box-shadow: var(--shadow-md);
@@ -1286,3 +1300,582 @@ tbody tr:hover {
     padding: 1rem;
   }
 }
+
+/* ===== DARK MODE THEME ===== */
+[data-theme="dark"] {
+  /* Semantic overrides — these propagate to all components */
+  --bg-body: #0f1117;
+  --bg-card: #1a1d27;
+  --bg-elevated: #22252f;
+  --bg-inset: #161821;
+  --text-primary: #f0f1f3;
+  --text-secondary: #c9cdd5;
+  --text-muted: #9ca3af;
+  --border-color: #2a2d3a;
+
+  /* Override gray scale */
+  --gray-50: #0f1117;
+  --gray-100: #1a1d27;
+  --gray-200: #2a2d3a;
+  --gray-300: #3a3d4a;
+  --gray-400: #6b7280;
+  --gray-500: #9ca3af;
+  --gray-600: #c9cdd5;
+  --gray-700: #e0e2e8;
+  --gray-800: #f0f1f3;
+  --gray-900: #f9fafb;
+
+  /* Shadows for dark */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.4), 0 2px 4px -2px rgba(0,0,0,0.3);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.4), 0 4px 6px -4px rgba(0,0,0,0.3);
+  --shadow-xl: 0 20px 25px -5px rgba(0,0,0,0.5), 0 8px 10px -6px rgba(0,0,0,0.4);
+  --shadow-glow: 0 0 20px rgba(16, 185, 129, 0.2);
+
+  /* Gradients */
+  --gradient-dark: linear-gradient(135deg, #0a1f17, #111827);
+  --gradient-hero: linear-gradient(135deg, rgba(5, 150, 105, 0.35), rgba(255, 126, 160, 0.25));
+}
+
+/* Navbar — needs explicit bg since we use rgba for glassmorphism */
+[data-theme="dark"] .navbar {
+  background: rgba(15, 17, 23, 0.95);
+}
+
+[data-theme="dark"] .navbar-links a,
+[data-theme="dark"] .dropdown-toggle {
+  color: #9ca3af;
+}
+
+[data-theme="dark"] .navbar-links a:hover,
+[data-theme="dark"] .navbar-links a.active,
+[data-theme="dark"] .dropdown-toggle:hover {
+  color: var(--accent-pink);
+  background: rgba(5, 150, 105, 0.1);
+}
+
+[data-theme="dark"] .dropdown-menu a {
+  color: #c9cdd5;
+}
+
+[data-theme="dark"] .dropdown-menu a:hover {
+  background: rgba(5, 150, 105, 0.1);
+  color: var(--primary-400);
+}
+
+[data-theme="dark"] .navbar-user-btn {
+  background: #2a2d3a;
+  color: #9ca3af;
+}
+
+[data-theme="dark"] .navbar-user-btn:hover {
+  background: rgba(5, 150, 105, 0.15);
+  color: var(--primary-400);
+}
+
+/* Service card hover */
+[data-theme="dark"] .service-card:hover {
+  border-color: var(--primary-700);
+}
+
+/* Amenity tags */
+[data-theme="dark"] .amenity-tag {
+  background: rgba(5, 150, 105, 0.15);
+  color: var(--primary-400);
+}
+
+/* Badges */
+[data-theme="dark"] .badge-success {
+  background: rgba(5, 150, 105, 0.2);
+  color: var(--primary-400);
+}
+
+[data-theme="dark"] .badge-warning {
+  background: rgba(251, 191, 36, 0.15);
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .badge-danger {
+  background: rgba(255, 111, 148, 0.15);
+  color: var(--accent-pink);
+}
+
+[data-theme="dark"] .badge-info {
+  background: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+}
+
+/* Stat icon */
+[data-theme="dark"] .stat-icon {
+  background: rgba(5, 150, 105, 0.15);
+}
+
+/* Spinner */
+[data-theme="dark"] .spinner {
+  border-color: #2a2d3a;
+  border-top-color: var(--primary-500);
+}
+
+/* Glass */
+[data-theme="dark"] .glass {
+  background: rgba(26, 29, 39, 0.6);
+  border-color: rgba(255,255,255,0.05);
+}
+
+/* Booking sidebar dark border */
+[data-theme="dark"] .booking-sidebar {
+  border-color: #2a2d3a;
+}
+
+/* Filters select/input — already uses --bg-card and --border-color */
+[data-theme="dark"] .filters select,
+[data-theme="dark"] .filters input {
+  background: var(--bg-inset);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+/* tbody hover */
+[data-theme="dark"] tbody tr:hover {
+  background: rgba(5, 150, 105, 0.05);
+}
+
+/* btn-ghost dark */
+[data-theme="dark"] .btn-ghost {
+  color: #9ca3af;
+}
+
+[data-theme="dark"] .btn-ghost:hover {
+  background: #2a2d3a;
+  color: #e0e2e8;
+}
+
+/* btn-secondary dark */
+[data-theme="dark"] .btn-secondary {
+  background: var(--bg-card);
+  color: var(--primary-400);
+  border-color: var(--primary-700);
+}
+
+[data-theme="dark"] .btn-secondary:hover {
+  background: rgba(5, 150, 105, 0.1);
+  color: var(--primary-300);
+}
+
+/* Mobile navbar dark */
+@media (max-width: 768px) {
+  [data-theme="dark"] .navbar-links {
+    background: #1a1d27;
+  }
+
+  [data-theme="dark"] .dropdown-menu {
+    background: #0f1117;
+  }
+}
+
+/* ===== THEME TOGGLE BUTTON ===== */
+.theme-toggle-btn {
+  background: var(--gray-100);
+  border: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--gray-600);
+  transition: all var(--transition-base);
+  font-size: 1.15rem;
+}
+
+.theme-toggle-btn:hover {
+  background: var(--primary-100);
+  color: var(--primary-600);
+  transform: rotate(30deg);
+}
+
+[data-theme="dark"] .theme-toggle-btn {
+  background: #2a2d3a;
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .theme-toggle-btn:hover {
+  background: rgba(251, 191, 36, 0.15);
+  color: #fbbf24;
+}
+
+/* ===== HERO CAROUSEL ===== */
+.hero-carousel {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 1.2s ease-in-out;
+}
+
+.hero-slide::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--gradient-hero);
+}
+
+.hero-slide-active {
+  opacity: 1;
+}
+
+.hero-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: white;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: all var(--transition-base);
+}
+
+.hero-arrow:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: translateY(-50%) scale(1.1);
+}
+
+.hero-arrow-left {
+  left: 1.5rem;
+}
+
+.hero-arrow-right {
+  right: 1.5rem;
+}
+
+.hero-dots {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.hero-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  border: none;
+  cursor: pointer;
+  transition: all var(--transition-base);
+  padding: 0;
+}
+
+.hero-dot:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.hero-dot-active {
+  background: white;
+  transform: scale(1.3);
+  box-shadow: 0 0 10px rgba(255,255,255,0.5);
+}
+
+@media (max-width: 768px) {
+  .hero-arrow {
+    width: 36px;
+    height: 36px;
+    font-size: 1.2rem;
+  }
+
+  .hero-arrow-left { left: 0.75rem; }
+  .hero-arrow-right { right: 0.75rem; }
+
+  .hero-dots { bottom: 1rem; }
+
+  .hero-dot {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+/* ============================================================
+   HOME PAGE — Section Classes
+   ============================================================ */
+
+.home-services-section {
+  background: var(--bg-body);
+  padding: 5rem 0;
+}
+
+.home-cta-section {
+  background: var(--gradient-primary);
+  padding: 5rem 1.5rem;
+  text-align: center;
+  color: white;
+}
+
+.home-cta-section h2 {
+  color: white;
+  font-size: 2.5rem;
+  margin-bottom: 1rem;
+}
+
+.home-cta-section p {
+  font-size: 1.15rem;
+  margin: 0 auto 2rem;
+  opacity: 0.95;
+  max-width: 600px;
+}
+
+.location-card {
+  background: var(--bg-elevated);
+  border-radius: var(--radius-lg);
+  padding: 3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid var(--border-color);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.location-card h3 {
+  color: var(--text-primary);
+}
+
+/* Secondary hero CTA button */
+.hero-explore-btn {
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(4px);
+}
+
+.hero-explore-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+  border-color: rgba(255, 255, 255, 0.65);
+  transform: translateY(-2px);
+}
+
+/* Section subtitle */
+.section-title p {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* ============================================================
+   CONTACT PAGE — Icon Boxes
+   ============================================================ */
+
+.contact-icon-box {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary-600);
+  flex-shrink: 0;
+  transition: background-color 0.3s ease;
+}
+
+/* ============================================================
+   ABOUT PAGE — Feature Items
+   ============================================================ */
+
+.feature-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  transition: background-color 0.3s ease;
+}
+
+/* ============================================================
+   ROOM DETAIL & BOOKING — Price Summary Boxes
+   ============================================================ */
+
+.price-summary-box {
+  background: var(--bg-elevated);
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+  border: 1px solid var(--border-color);
+  transition: background-color 0.3s ease;
+}
+
+.booking-summary-box {
+  background: var(--bg-elevated);
+  padding: 1.5rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--border-color);
+  transition: background-color 0.3s ease;
+}
+
+.booking-summary-box h4 {
+  margin-bottom: 0.75rem;
+  color: var(--text-primary);
+}
+
+/* ============================================================
+   DARK MODE — Remaining Fixes
+   ============================================================ */
+
+/* gradient-text — stays vibrant in dark */
+[data-theme="dark"] .gradient-text {
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Contact icon boxes */
+[data-theme="dark"] .contact-icon-box {
+  background: rgba(5, 150, 105, 0.12);
+  border-color: rgba(5, 150, 105, 0.25);
+  color: var(--primary-400);
+}
+
+/* card-price */
+[data-theme="dark"] .card-price {
+  color: var(--primary-400);
+}
+
+/* Muted text helpers */
+[data-theme="dark"] .section-title p,
+[data-theme="dark"] .room-meta,
+[data-theme="dark"] .menu-item-info p,
+[data-theme="dark"] .auth-box .subtitle,
+[data-theme="dark"] .auth-link,
+[data-theme="dark"] .card-price span {
+  color: var(--text-muted);
+}
+
+/* Modal close */
+[data-theme="dark"] .modal-close {
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .modal-close:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+/* btn-ghost */
+[data-theme="dark"] .btn-ghost {
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .btn-ghost:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+/* btn-secondary */
+[data-theme="dark"] .btn-secondary {
+  background: var(--bg-card);
+  color: var(--primary-400);
+  border-color: var(--primary-700);
+}
+
+[data-theme="dark"] .btn-secondary:hover {
+  background: rgba(5, 150, 105, 0.1);
+  color: var(--primary-300);
+}
+
+/* tbody hover */
+[data-theme="dark"] tbody tr:hover {
+  background: rgba(5, 150, 105, 0.05);
+}
+
+/* Filters select/input */
+[data-theme="dark"] .filters select,
+[data-theme="dark"] .filters input {
+  background: var(--bg-inset);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+/* select option dropdown in dark */
+[data-theme="dark"] select option {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+/* Admin */
+[data-theme="dark"] .admin-page-header h1 {
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .listing-header p {
+  color: var(--text-muted);
+}
+
+/* Footer darker in dark mode */
+[data-theme="dark"] .footer {
+  background: linear-gradient(135deg, #071912, #0d1117);
+}
+
+/* Page header always has dark gradient bg — force white text */
+.page-header h1 { color: white !important; }
+.page-header p  { color: rgba(255,255,255,0.85) !important; }
+
+/* Ensure btn-primary text is always white */
+.btn-primary,
+.btn-primary:hover,
+.btn-primary:focus {
+  color: white !important;
+}
+
+/* Stat card hover in dark */
+[data-theme="dark"] .stat-card:hover {
+  border-color: var(--border-color);
+}
+
+/* Guest pre-fill notice in booking form */
+.guest-prefill-notice {
+  font-size: 0.85rem;
+  color: var(--primary-600);
+  background: rgba(5, 150, 105, 0.08);
+  border: 1px solid rgba(5, 150, 105, 0.2);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-sm);
+  margin-bottom: 1rem;
+}
+
+[data-theme="dark"] .guest-prefill-notice {
+  background: rgba(5, 150, 105, 0.12);
+  border-color: rgba(5, 150, 105, 0.3);
+  color: var(--primary-400);
+}
+
+

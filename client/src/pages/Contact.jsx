@@ -48,42 +48,42 @@ export default function Contact() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                <div style={{ width: 48, height: 48, background: 'var(--primary-50)', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-600)', flexShrink: 0 }}>
+                <div className="contact-icon-box">
                   <FiMapPin size={20} />
                 </div>
                 <div>
                   <h4 style={{ marginBottom: '0.25rem' }}>Address</h4>
-                  <p style={{ color: 'var(--gray-500)', fontSize: '0.95rem' }}>{info.address}</p>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>{info.address}</p>
                 </div>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                <div style={{ width: 48, height: 48, background: 'var(--primary-50)', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-600)', flexShrink: 0 }}>
+                <div className="contact-icon-box">
                   <FiPhone size={20} />
                 </div>
                 <div>
                   <h4 style={{ marginBottom: '0.25rem' }}>Phone</h4>
-                  <p style={{ color: 'var(--gray-500)', fontSize: '0.95rem' }}>{info.phone}</p>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>{info.phone}</p>
                 </div>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                <div style={{ width: 48, height: 48, background: 'var(--primary-50)', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-600)', flexShrink: 0 }}>
+                <div className="contact-icon-box">
                   <FiMail size={20} />
                 </div>
                 <div>
                   <h4 style={{ marginBottom: '0.25rem' }}>Email</h4>
-                  <p style={{ color: 'var(--gray-500)', fontSize: '0.95rem' }}>{info.email}</p>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>{info.email}</p>
                 </div>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                <div style={{ width: 48, height: 48, background: 'var(--primary-50)', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-600)', flexShrink: 0 }}>
+                <div className="contact-icon-box">
                   <FiClock size={20} />
                 </div>
                 <div>
                   <h4 style={{ marginBottom: '0.25rem' }}>Hours</h4>
-                  <p style={{ color: 'var(--gray-500)', fontSize: '0.95rem' }}>{info.hours}</p>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>{info.hours}</p>
                 </div>
               </div>
             </div>

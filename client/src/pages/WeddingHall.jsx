@@ -7,7 +7,7 @@ export default function WeddingHall() {
   const [hall, setHall] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '', eventDate: '', guestCount: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', cnic: '', message: '', eventDate: '', guestCount: '' });
 
   useEffect(() => {
     const fetchHall = async () => {
@@ -26,7 +26,7 @@ export default function WeddingHall() {
       await API.post('/inquiries', { ...form, serviceType: 'hall' });
       toast.success('Event inquiry submitted! We will contact you soon.');
       setShowForm(false);
-      setForm({ name: '', email: '', phone: '', message: '', eventDate: '', guestCount: '' });
+      setForm({ name: '', email: '', phone: '', cnic: '', message: '', eventDate: '', guestCount: '' });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to submit');
     }
@@ -60,18 +60,18 @@ export default function WeddingHall() {
 
           <div>
             <h2 style={{ marginBottom: '1rem' }}>{hall?.name || 'Grand Wedding Hall'}</h2>
-            <p style={{ color: 'var(--gray-600)', lineHeight: 1.8, marginBottom: '1.5rem' }}>
+            <p style={{ color: 'var(--text-secondary)', lineHeight: 1.8, marginBottom: '1.5rem' }}>
               {hall?.description}
             </p>
 
             <div style={{ display: 'flex', gap: '2rem', marginBottom: '1.5rem' }}>
               <div>
                 <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--primary-600)' }}>{hall?.capacity || 500}</div>
-                <div style={{ color: 'var(--gray-500)', fontSize: '0.9rem' }}>Max Guests</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Max Guests</div>
               </div>
               <div>
                 <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--primary-600)' }}>PKR {(hall?.price || 150000).toLocaleString()}</div>
-                <div style={{ color: 'var(--gray-500)', fontSize: '0.9rem' }}>Starting Price</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Starting Price</div>
               </div>
             </div>
 
@@ -108,6 +108,10 @@ export default function WeddingHall() {
                     <label>Phone *</label>
                     <input className="form-control" required value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} />
                   </div>
+                </div>
+                <div className="form-group">
+                  <label>CNIC (13 digits)</label>
+                  <input className="form-control" value={form.cnic} onChange={e => setForm({...form, cnic: e.target.value.replace(/\D/g, '').slice(0, 13)})} placeholder="1234567890123" maxLength={13} />
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                   <div className="form-group">

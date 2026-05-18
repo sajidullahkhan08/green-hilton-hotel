@@ -4,7 +4,7 @@ const bookingSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true,
+    default: null,
   },
   room: {
     type: mongoose.Schema.Types.ObjectId,
@@ -54,6 +54,7 @@ const bookingSchema = new mongoose.Schema({
   guestName: String,
   guestEmail: String,
   guestPhone: String,
+  guestCnic: String,
   specialRequests: String,
   createdAt: {
     type: Date,

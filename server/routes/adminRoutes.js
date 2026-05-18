@@ -6,17 +6,21 @@ const Inquiry = require('../models/Inquiry');
 const Gallery = require('../models/Gallery');
 const MenuItem = require('../models/MenuItem');
 const StaticContent = require('../models/StaticContent');
+const HeroSlide = require('../models/HeroSlide');
 const User = require('../models/User');
 const { protect } = require('../middleware/authMiddleware');
 const { authorize } = require('../middleware/rbacMiddleware');
-const { galleryUpload, roomUpload, menuUpload } = require('../middleware/uploadMiddleware');
+const { galleryUpload, roomUpload, menuUpload, createUploader } = require('../middleware/uploadMiddleware');
 const { notifyBookingConfirmed, notifyBookingRejected } = require('../utils/notifications');
 const cloudinary = require('../config/cloudinary');
+
+// Hero slides upload
+const heroUpload = createUploader('hero-slides');
 
 // All admin routes require authentication
 router.use(protect);
 
-// ==================== DASHBOARD ====================
+// ==================== DASHBOARD (All Staff) ====================
 
 router.get('/dashboard', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
   try {
@@ -28,10 +32,15 @@ router.get('/dashboard', authorize('owner', 'manager', 'receptionist'), async (r
     const newInquiries = await Inquiry.countDocuments({ status: 'new' });
     const totalGuests = await User.countDocuments({ role: 'guest' });
 
+    // Revenue stats
+    const completedBookings = await Booking.find({ status: { $in: ['Confirmed', 'Completed'] } });
+    const totalRevenue = completedBookings.reduce((sum, b) => sum + (b.totalPrice || 0), 0);
+    const totalDeposits = completedBookings.reduce((sum, b) => sum + (b.depositAmount || 0), 0);
+
     const recentBookings = await Booking.find()
       .populate('room', 'name type')
       .sort({ createdAt: -1 })
-      .limit(5);
+      .limit(10);
 
     res.json({
       success: true,
@@ -43,6 +52,8 @@ router.get('/dashboard', authorize('owner', 'manager', 'receptionist'), async (r
         totalFlats,
         newInquiries,
         totalGuests,
+        totalRevenue,
+        totalDeposits,
         recentBookings,
       },
     });
@@ -51,10 +62,10 @@ router.get('/dashboard', authorize('owner', 'manager', 'receptionist'), async (r
   }
 });
 
-// ==================== BOOKINGS ====================
+// ==================== BOOKINGS (Manager + Receptionist) ====================
 
 // Get all bookings
-router.get('/bookings', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+router.get('/bookings', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const { status, sort } = req.query;
     const filter = {};
@@ -75,7 +86,7 @@ router.get('/bookings', authorize('owner', 'manager', 'receptionist'), async (re
 });
 
 // Confirm booking
-router.put('/bookings/:id/confirm', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+router.put('/bookings/:id/confirm', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const booking = await Booking.findById(req.params.id);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -97,7 +108,7 @@ router.put('/bookings/:id/confirm', authorize('owner', 'manager', 'receptionist'
 });
 
 // Reject booking
-router.put('/bookings/:id/reject', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+router.put('/bookings/:id/reject', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const booking = await Booking.findById(req.params.id);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -115,7 +126,7 @@ router.put('/bookings/:id/reject', authorize('owner', 'manager', 'receptionist')
 });
 
 // Complete booking
-router.put('/bookings/:id/complete', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+router.put('/bookings/:id/complete', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const booking = await Booking.findById(req.params.id);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -127,9 +138,9 @@ router.put('/bookings/:id/complete', authorize('owner', 'manager', 'receptionist
   }
 });
 
-// ==================== ROOMS CRUD ====================
+// ==================== ROOMS CRUD (Manager + Receptionist) ====================
 
-router.get('/rooms', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+router.get('/rooms', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const rooms = await Room.find({ type: 'room' }).sort({ createdAt: -1 });
     res.json({ success: true, count: rooms.length, data: rooms });
@@ -138,7 +149,7 @@ router.get('/rooms', authorize('owner', 'manager', 'receptionist'), async (req, 
   }
 });
 
-router.post('/rooms', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+router.post('/rooms', authorize('manager', 'receptionist'), roomUpload.array('images', 5), async (req, res, next) => {
   try {
     const roomData = { ...req.body, type: 'room' };
     if (req.body.amenities && typeof req.body.amenities === 'string') {
@@ -154,7 +165,7 @@ router.post('/rooms', authorize('owner', 'manager'), roomUpload.array('images', 
   }
 });
 
-router.put('/rooms/:id', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+router.put('/rooms/:id', authorize('manager', 'receptionist'), roomUpload.array('images', 5), async (req, res, next) => {
   try {
     const updateData = { ...req.body };
     if (req.body.amenities && typeof req.body.amenities === 'string') {
@@ -173,7 +184,7 @@ router.put('/rooms/:id', authorize('owner', 'manager'), roomUpload.array('images
   }
 });
 
-router.delete('/rooms/:id', authorize('owner', 'manager'), async (req, res, next) => {
+router.delete('/rooms/:id', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const room = await Room.findById(req.params.id);
     if (!room) return res.status(404).json({ success: false, message: 'Room not found' });
@@ -194,9 +205,9 @@ router.delete('/rooms/:id', authorize('owner', 'manager'), async (req, res, next
   }
 });
 
-// ==================== FLATS CRUD ====================
+// ==================== FLATS CRUD (Manager + Receptionist) ====================
 
-router.get('/flats', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+router.get('/flats', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const flats = await Room.find({ type: 'flat' }).sort({ createdAt: -1 });
     res.json({ success: true, count: flats.length, data: flats });
@@ -205,7 +216,7 @@ router.get('/flats', authorize('owner', 'manager', 'receptionist'), async (req, 
   }
 });
 
-router.post('/flats', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+router.post('/flats', authorize('manager', 'receptionist'), roomUpload.array('images', 5), async (req, res, next) => {
   try {
     const flatData = { ...req.body, type: 'flat' };
     if (req.body.amenities && typeof req.body.amenities === 'string') {
@@ -221,7 +232,7 @@ router.post('/flats', authorize('owner', 'manager'), roomUpload.array('images', 
   }
 });
 
-router.put('/flats/:id', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+router.put('/flats/:id', authorize('manager', 'receptionist'), roomUpload.array('images', 5), async (req, res, next) => {
   try {
     const updateData = { ...req.body };
     if (req.body.amenities && typeof req.body.amenities === 'string') {
@@ -240,7 +251,7 @@ router.put('/flats/:id', authorize('owner', 'manager'), roomUpload.array('images
   }
 });
 
-router.delete('/flats/:id', authorize('owner', 'manager'), async (req, res, next) => {
+router.delete('/flats/:id', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const flat = await Room.findById(req.params.id);
     if (!flat) return res.status(404).json({ success: false, message: 'Flat not found' });
@@ -258,9 +269,9 @@ router.delete('/flats/:id', authorize('owner', 'manager'), async (req, res, next
   }
 });
 
-// ==================== HALL CONFIG ====================
+// ==================== HALL CONFIG (Manager + Receptionist) ====================
 
-router.get('/hall', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+router.get('/hall', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     let hall = await Room.findOne({ type: 'hall' });
     if (!hall) {
@@ -279,7 +290,7 @@ router.get('/hall', authorize('owner', 'manager', 'receptionist'), async (req, r
   }
 });
 
-router.put('/hall', authorize('owner', 'manager'), roomUpload.array('images', 5), async (req, res, next) => {
+router.put('/hall', authorize('manager', 'receptionist'), roomUpload.array('images', 5), async (req, res, next) => {
   try {
     let hall = await Room.findOne({ type: 'hall' });
     const updateData = { ...req.body, type: 'hall' };
@@ -302,9 +313,9 @@ router.put('/hall', authorize('owner', 'manager'), roomUpload.array('images', 5)
   }
 });
 
-// ==================== GALLERY ====================
+// ==================== GALLERY (Manager Only) ====================
 
-router.get('/gallery', authorize('owner', 'manager'), async (req, res, next) => {
+router.get('/gallery', authorize('manager'), async (req, res, next) => {
   try {
     const images = await Gallery.find().sort({ createdAt: -1 });
     res.json({ success: true, count: images.length, data: images });
@@ -313,7 +324,7 @@ router.get('/gallery', authorize('owner', 'manager'), async (req, res, next) => 
   }
 });
 
-router.post('/gallery', authorize('owner', 'manager'), galleryUpload.single('image'), async (req, res, next) => {
+router.post('/gallery', authorize('manager'), galleryUpload.single('image'), async (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, message: 'Please upload an image' });
 
@@ -329,7 +340,7 @@ router.post('/gallery', authorize('owner', 'manager'), galleryUpload.single('ima
   }
 });
 
-router.delete('/gallery/:id', authorize('owner', 'manager'), async (req, res, next) => {
+router.delete('/gallery/:id', authorize('manager'), async (req, res, next) => {
   try {
     const image = await Gallery.findById(req.params.id);
     if (!image) return res.status(404).json({ success: false, message: 'Image not found' });
@@ -345,9 +356,70 @@ router.delete('/gallery/:id', authorize('owner', 'manager'), async (req, res, ne
   }
 });
 
-// ==================== INQUIRIES ====================
+// ==================== HERO SLIDES (Manager Only) ====================
 
-router.get('/inquiries', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+router.get('/hero-slides', authorize('manager'), async (req, res, next) => {
+  try {
+    const slides = await HeroSlide.find().sort({ order: 1 });
+    res.json({ success: true, count: slides.length, data: slides });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/hero-slides', authorize('manager'), heroUpload.single('image'), async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: 'Please upload an image' });
+
+    const count = await HeroSlide.countDocuments();
+    const slide = await HeroSlide.create({
+      imageUrl: req.file.path,
+      publicId: req.file.filename,
+      caption: req.body.caption || '',
+      order: req.body.order || count,
+      isActive: req.body.isActive !== 'false',
+    });
+    res.status(201).json({ success: true, data: slide });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/hero-slides/:id', authorize('manager'), async (req, res, next) => {
+  try {
+    const { caption, order, isActive } = req.body;
+    const updateData = {};
+    if (caption !== undefined) updateData.caption = caption;
+    if (order !== undefined) updateData.order = Number(order);
+    if (isActive !== undefined) updateData.isActive = isActive === true || isActive === 'true';
+
+    const slide = await HeroSlide.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true });
+    if (!slide) return res.status(404).json({ success: false, message: 'Slide not found' });
+    res.json({ success: true, data: slide });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/hero-slides/:id', authorize('manager'), async (req, res, next) => {
+  try {
+    const slide = await HeroSlide.findById(req.params.id);
+    if (!slide) return res.status(404).json({ success: false, message: 'Slide not found' });
+
+    if (slide.publicId) {
+      try { await cloudinary.uploader.destroy(slide.publicId); } catch (e) { console.log('Cloudinary delete error:', e); }
+    }
+
+    await HeroSlide.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Slide deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== INQUIRIES (Manager + Receptionist) ====================
+
+router.get('/inquiries', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const { status } = req.query;
     const filter = {};
@@ -359,7 +431,7 @@ router.get('/inquiries', authorize('owner', 'manager', 'receptionist'), async (r
   }
 });
 
-router.put('/inquiries/:id', authorize('owner', 'manager', 'receptionist'), async (req, res, next) => {
+router.put('/inquiries/:id', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const inquiry = await Inquiry.findByIdAndUpdate(
       req.params.id,
@@ -373,9 +445,9 @@ router.put('/inquiries/:id', authorize('owner', 'manager', 'receptionist'), asyn
   }
 });
 
-// ==================== MENU ====================
+// ==================== MENU (Manager + Receptionist) ====================
 
-router.get('/menu', authorize('owner', 'manager'), async (req, res, next) => {
+router.get('/menu', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const items = await MenuItem.find().sort({ category: 1, name: 1 });
     res.json({ success: true, count: items.length, data: items });
@@ -384,7 +456,7 @@ router.get('/menu', authorize('owner', 'manager'), async (req, res, next) => {
   }
 });
 
-router.post('/menu', authorize('owner', 'manager'), menuUpload.single('image'), async (req, res, next) => {
+router.post('/menu', authorize('manager', 'receptionist'), menuUpload.single('image'), async (req, res, next) => {
   try {
     const itemData = { ...req.body };
     if (req.file) {
@@ -398,7 +470,7 @@ router.post('/menu', authorize('owner', 'manager'), menuUpload.single('image'), 
   }
 });
 
-router.put('/menu/:id', authorize('owner', 'manager'), menuUpload.single('image'), async (req, res, next) => {
+router.put('/menu/:id', authorize('manager', 'receptionist'), menuUpload.single('image'), async (req, res, next) => {
   try {
     const updateData = { ...req.body };
     if (req.file) {
@@ -413,7 +485,7 @@ router.put('/menu/:id', authorize('owner', 'manager'), menuUpload.single('image'
   }
 });
 
-router.delete('/menu/:id', authorize('owner', 'manager'), async (req, res, next) => {
+router.delete('/menu/:id', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
     const item = await MenuItem.findById(req.params.id);
     if (!item) return res.status(404).json({ success: false, message: 'Menu item not found' });
@@ -427,9 +499,9 @@ router.delete('/menu/:id', authorize('owner', 'manager'), async (req, res, next)
   }
 });
 
-// ==================== STATIC CONTENT ====================
+// ==================== STATIC CONTENT (Manager Only) ====================
 
-router.get('/content/:page', authorize('owner', 'manager'), async (req, res, next) => {
+router.get('/content/:page', authorize('manager'), async (req, res, next) => {
   try {
     const content = await StaticContent.findOne({ page: req.params.page });
     res.json({ success: true, data: content });
@@ -438,7 +510,7 @@ router.get('/content/:page', authorize('owner', 'manager'), async (req, res, nex
   }
 });
 
-router.put('/content/:page', authorize('owner', 'manager'), async (req, res, next) => {
+router.put('/content/:page', authorize('manager'), async (req, res, next) => {
   try {
     const content = await StaticContent.findOneAndUpdate(
       { page: req.params.page },
@@ -451,9 +523,9 @@ router.put('/content/:page', authorize('owner', 'manager'), async (req, res, nex
   }
 });
 
-// ==================== USERS (Owner Only) ====================
+// ==================== USERS (Manager Only) ====================
 
-router.get('/users', authorize('owner'), async (req, res, next) => {
+router.get('/users', authorize('manager'), async (req, res, next) => {
   try {
     const users = await User.find().sort({ createdAt: -1 });
     res.json({ success: true, count: users.length, data: users });
@@ -462,7 +534,7 @@ router.get('/users', authorize('owner'), async (req, res, next) => {
   }
 });
 
-router.post('/users', authorize('owner'), async (req, res, next) => {
+router.post('/users', authorize('manager'), async (req, res, next) => {
   try {
     const { name, email, phone, password, role } = req.body;
     const user = await User.create({ name, email, phone, password, role });
@@ -472,7 +544,7 @@ router.post('/users', authorize('owner'), async (req, res, next) => {
   }
 });
 
-router.put('/users/:id', authorize('owner'), async (req, res, next) => {
+router.put('/users/:id', authorize('manager'), async (req, res, next) => {
   try {
     const { name, email, phone, role } = req.body;
     const user = await User.findByIdAndUpdate(
@@ -487,7 +559,7 @@ router.put('/users/:id', authorize('owner'), async (req, res, next) => {
   }
 });
 
-router.delete('/users/:id', authorize('owner'), async (req, res, next) => {
+router.delete('/users/:id', authorize('manager'), async (req, res, next) => {
   try {
     if (req.params.id === req.user._id.toString()) {
       return res.status(400).json({ success: false, message: 'Cannot delete yourself' });

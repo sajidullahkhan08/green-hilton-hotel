@@ -1,6 +1,6 @@
 import { NavLink, Outlet, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FiGrid, FiCalendar, FiHome, FiImage, FiMessageSquare, FiUsers, FiFileText, FiCoffee, FiLogOut } from 'react-icons/fi';
+import { FiGrid, FiCalendar, FiHome, FiImage, FiMessageSquare, FiUsers, FiFileText, FiCoffee, FiLogOut, FiSliders, FiLayers } from 'react-icons/fi';
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
@@ -9,8 +9,9 @@ export default function AdminLayout() {
     return <Navigate to="/login" />;
   }
 
-  const isManager = ['owner', 'manager'].includes(user.role);
-  const isOwner = user.role === 'owner';
+  const isManager = user.role === 'manager';
+  const isReceptionist = user.role === 'receptionist';
+  const canManage = isManager || isReceptionist; // Both can manage operational items
 
   return (
     <div className="admin-layout">
@@ -21,19 +22,28 @@ export default function AdminLayout() {
         </div>
 
         <nav className="admin-nav">
+          {/* Dashboard — everyone sees it */}
           <NavLink to="/admin" end><FiGrid /> Dashboard</NavLink>
-          <NavLink to="/admin/bookings"><FiCalendar /> Bookings</NavLink>
-          <NavLink to="/admin/inquiries"><FiMessageSquare /> Inquiries</NavLink>
-          {isManager && <NavLink to="/admin/rooms"><FiHome /> Rooms</NavLink>}
-          {isManager && <NavLink to="/admin/flats"><FiHome /> Flats</NavLink>}
-          {isManager && <NavLink to="/admin/hall"><FiHome /> Hall Config</NavLink>}
-          {isManager && <NavLink to="/admin/menu"><FiCoffee /> Menu</NavLink>}
+
+          {/* Operational — Manager + Receptionist */}
+          {canManage && <NavLink to="/admin/bookings"><FiCalendar /> Bookings</NavLink>}
+          {canManage && <NavLink to="/admin/inquiries"><FiMessageSquare /> Inquiries</NavLink>}
+          {canManage && <NavLink to="/admin/rooms"><FiHome /> Rooms</NavLink>}
+          {canManage && <NavLink to="/admin/flats"><FiLayers /> Flats</NavLink>}
+          {canManage && <NavLink to="/admin/hall"><FiSliders /> Hall Config</NavLink>}
+          {canManage && <NavLink to="/admin/menu"><FiCoffee /> Menu</NavLink>}
+
+          {/* Manager-only features */}
           {isManager && <NavLink to="/admin/gallery"><FiImage /> Gallery</NavLink>}
+          {isManager && <NavLink to="/admin/hero-slides"><FiImage /> Hero Slides</NavLink>}
           {isManager && <NavLink to="/admin/content"><FiFileText /> Content</NavLink>}
-          {isOwner && <NavLink to="/admin/users"><FiUsers /> Users</NavLink>}
+          {isManager && <NavLink to="/admin/users"><FiUsers /> Users</NavLink>}
         </nav>
 
         <div style={{ padding: '1rem 1.5rem', marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+          <NavLink to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: 'var(--gray-400)', fontSize: '0.95rem', marginBottom: '0.75rem' }}>
+            <FiHome /> View Site
+          </NavLink>
           <a onClick={logout} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: 'var(--gray-400)', cursor: 'pointer', fontSize: '0.95rem' }}>
             <FiLogOut /> Logout
           </a>

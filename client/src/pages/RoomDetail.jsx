@@ -39,12 +39,8 @@ export default function RoomDetail() {
   };
 
   const handleBooking = () => {
-    if (!user) {
-      toast.error('Please login to book');
-      return navigate('/login');
-    }
     if (!checkIn || !checkOut) {
-      return toast.error('Please select dates');
+      return toast.error('Please select check-in and check-out dates');
     }
     const total = calculateTotal();
     navigate(`/booking?room=${room._id}&type=${room.type}&checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}&total=${total}`);
@@ -76,7 +72,7 @@ export default function RoomDetail() {
             <span><FiUsers /> Up to {room.capacity} guests</span>
             {room.roomNumber && <span style={{ color: 'var(--gray-500)' }}>#{room.roomNumber}</span>}
           </div>
-          <p style={{ lineHeight: 1.8, marginBottom: '2rem', color: 'var(--gray-600)', fontSize: '1.05rem' }}>
+          <p style={{ lineHeight: 1.8, marginBottom: '2rem', color: 'var(--text-secondary)', fontSize: '1.05rem' }}>
             {room.description}
           </p>
 
@@ -115,12 +111,12 @@ export default function RoomDetail() {
           </div>
 
           {calculateTotal() > 0 && (
-            <div style={{ background: 'var(--primary-50)', padding: '1rem', borderRadius: 'var(--radius-md)', marginBottom: '1rem' }}>
+            <div className="price-summary-box">
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                <span>Total</span>
-                <strong>PKR {calculateTotal().toLocaleString()}</strong>
+                <span style={{ color: 'var(--text-secondary)' }}>Total</span>
+                <strong style={{ color: 'var(--text-primary)' }}>PKR {calculateTotal().toLocaleString()}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-pink-700)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-pink)' }}>
                 <span>Deposit (25%)</span>
                 <strong>PKR {Math.ceil(calculateTotal() * 0.25).toLocaleString()}</strong>
               </div>

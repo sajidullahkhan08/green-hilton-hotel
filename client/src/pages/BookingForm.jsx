@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import API from '../api';
 import toast from 'react-hot-toast';
-import { FiUpload, FiCheck } from 'react-icons/fi';
+import { FiUpload, FiCheck, FiUser } from 'react-icons/fi';
 
 export default function BookingForm() {
   const [params] = useSearchParams();
@@ -22,13 +22,13 @@ export default function BookingForm() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  useEffect(() => {
-    if (!user) {
-      toast.error('Please login to book');
-      navigate('/login');
-      return;
-    }
+  // Guest details — pre-filled if logged in
+  const [guestName, setGuestName] = useState(user?.name || '');
+  const [guestEmail, setGuestEmail] = useState(user?.email || '');
+  const [guestPhone, setGuestPhone] = useState(user?.phone || '');
+  const [guestCnic, setGuestCnic] = useState('');
 
+  useEffect(() => {
     const fetchRooms = async () => {
       try {
         const endpoint = serviceType === 'flat' ? '/flats' : '/rooms';
@@ -37,7 +37,7 @@ export default function BookingForm() {
       } catch (err) { console.error(err); }
     };
     fetchRooms();
-  }, [serviceType, user]);
+  }, [serviceType]);
 
   useEffect(() => {
     if (selectedRoom && checkIn && checkOut) {
@@ -54,6 +54,12 @@ export default function BookingForm() {
     if (!selectedRoom || !checkIn || !checkOut) {
       return toast.error('Please fill all required fields');
     }
+    if (!guestName || !guestPhone) {
+      return toast.error('Please provide your name and phone number');
+    }
+    if (guestCnic && !/^\d{13}$/.test(guestCnic)) {
+      return toast.error('CNIC must be exactly 13 digits');
+    }
 
     setLoading(true);
     try {
@@ -65,6 +71,10 @@ export default function BookingForm() {
       formData.append('guests', guests);
       formData.append('totalPrice', totalPrice);
       formData.append('specialRequests', specialRequests);
+      formData.append('guestName', guestName);
+      formData.append('guestEmail', guestEmail);
+      formData.append('guestPhone', guestPhone);
+      formData.append('guestCnic', guestCnic);
       if (paymentProof) {
         formData.append('paymentProof', paymentProof);
       }
@@ -91,11 +101,14 @@ export default function BookingForm() {
             <FiCheck />
           </div>
           <h2>Booking Submitted!</h2>
-          <p style={{ color: 'var(--gray-500)', margin: '1rem 0 2rem' }}>
+          <p style={{ color: 'var(--text-muted)', margin: '1rem 0 2rem' }}>
             Your booking is pending confirmation. Our staff will verify your payment proof and confirm shortly.
-            You will receive an email and SMS notification.
+            You will receive a notification via email or SMS.
           </p>
-          <button className="btn btn-primary" onClick={() => navigate('/profile')}>View My Bookings</button>
+          <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={() => navigate('/')}>Back to Home</button>
+            {user && <button className="btn btn-secondary" onClick={() => navigate('/profile')}>View My Bookings</button>}
+          </div>
         </div>
       </div>
     );
@@ -114,6 +127,42 @@ export default function BookingForm() {
         <div style={{ maxWidth: 700, margin: '0 auto' }}>
           <div className="card" style={{ padding: '2.5rem' }}>
             <form onSubmit={handleSubmit}>
+
+              {/* Guest Information Section */}
+              <div style={{ marginBottom: '2rem', paddingBottom: '1.5rem', borderBottom: '2px solid var(--border-color)' }}>
+                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
+                  <FiUser style={{ color: 'var(--primary-600)' }} /> Guest Information
+                </h3>
+                {user && (
+                  <p className="guest-prefill-notice">
+                    ✓ Logged in as {user.name} — details pre-filled below
+                  </p>
+                )}
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div className="form-group">
+                    <label>Full Name *</label>
+                    <input type="text" className="form-control" required value={guestName} onChange={e => setGuestName(e.target.value)} placeholder="Your full name" />
+                  </div>
+                  <div className="form-group">
+                    <label>Phone Number *</label>
+                    <input type="tel" className="form-control" required value={guestPhone} onChange={e => setGuestPhone(e.target.value)} placeholder="03XX-XXXXXXX" />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div className="form-group">
+                    <label>Email</label>
+                    <input type="email" className="form-control" value={guestEmail} onChange={e => setGuestEmail(e.target.value)} placeholder="your@email.com" />
+                  </div>
+                  <div className="form-group">
+                    <label>CNIC (13 digits)</label>
+                    <input type="text" className="form-control" value={guestCnic} onChange={e => setGuestCnic(e.target.value.replace(/\D/g, '').slice(0, 13))} placeholder="1234567890123" maxLength={13} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Booking Details */}
               <div className="form-group">
                 <label>Service Type *</label>
                 <select className="form-control" value={serviceType} onChange={e => { setServiceType(e.target.value); setSelectedRoom(''); }}>
@@ -155,13 +204,13 @@ export default function BookingForm() {
 
               {/* Price Summary */}
               {totalPrice && (
-                <div style={{ background: 'var(--primary-50)', padding: '1.5rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem' }}>
-                  <h4 style={{ marginBottom: '0.75rem' }}>Booking Summary</h4>
+                <div className="booking-summary-box">
+                  <h4>Booking Summary</h4>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                    <span>Total Price</span>
-                    <strong>PKR {Number(totalPrice).toLocaleString()}</strong>
+                    <span style={{ color: 'var(--text-secondary)' }}>Total Price</span>
+                    <strong style={{ color: 'var(--text-primary)' }}>PKR {Number(totalPrice).toLocaleString()}</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-pink-700)', fontSize: '1.1rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-pink)', fontSize: '1.1rem' }}>
                     <span>Required Deposit (25%)</span>
                     <strong>PKR {deposit.toLocaleString()}</strong>
                   </div>
@@ -173,16 +222,16 @@ export default function BookingForm() {
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <FiUpload /> Payment Proof (JazzCash / EasyPaisa Receipt)
                 </label>
-                <p style={{ fontSize: '0.85rem', color: 'var(--gray-500)', marginBottom: '0.75rem' }}>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
                   Send <strong>PKR {deposit.toLocaleString()}</strong> via JazzCash or EasyPaisa and upload the receipt screenshot.
                 </p>
                 <div style={{
-                  border: '2px dashed var(--gray-300)',
+                  border: '2px dashed var(--border-color)',
                   borderRadius: 'var(--radius-md)',
                   padding: '2rem',
                   textAlign: 'center',
                   cursor: 'pointer',
-                  background: paymentProof ? 'var(--primary-50)' : 'white',
+                  background: paymentProof ? 'rgba(5,150,105,0.08)' : 'var(--bg-elevated)',
                   transition: 'all var(--transition-fast)',
                 }}>
                   <input

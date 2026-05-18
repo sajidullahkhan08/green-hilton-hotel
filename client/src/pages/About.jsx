@@ -28,7 +28,7 @@ export default function About() {
 
       <div className="container section">
         <div style={{ maxWidth: 800, margin: '0 auto' }}>
-          <p style={{ fontSize: '1.1rem', lineHeight: 1.9, color: 'var(--gray-600)', marginBottom: '2rem', whiteSpace: 'pre-line' }}>
+          <p style={{ fontSize: '1.1rem', lineHeight: 1.9, color: 'var(--text-secondary)', marginBottom: '2rem', whiteSpace: 'pre-line' }}>
             {content?.body || 'Welcome to Green Hilton Hotel.'}
           </p>
 
@@ -44,7 +44,7 @@ export default function About() {
               <h3 style={{ marginBottom: '1.5rem', textAlign: 'center' }}>What We <span className="gradient-text">Offer</span></h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
                 {content.features.map((f, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', background: 'white', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-sm)' }}>
+                  <div key={i} className="feature-item">
                     <FiCheck style={{ color: 'var(--primary-500)', fontSize: '1.25rem', flexShrink: 0 }} />
                     <span>{f}</span>
                   </div>

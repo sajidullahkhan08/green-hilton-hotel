@@ -16,7 +16,7 @@ export default function Restaurant() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showInquiry, setShowInquiry] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '', eventDate: '', guestCount: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', cnic: '', message: '', eventDate: '', guestCount: '' });
 
   useEffect(() => {
     const fetchMenu = async () => {
@@ -41,7 +41,7 @@ export default function Restaurant() {
       await API.post('/inquiries', { ...form, serviceType: 'restaurant' });
       toast.success('Reservation inquiry submitted!');
       setShowInquiry(false);
-      setForm({ name: '', email: '', phone: '', message: '', eventDate: '', guestCount: '' });
+      setForm({ name: '', email: '', phone: '', cnic: '', message: '', eventDate: '', guestCount: '' });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to submit');
     }
@@ -79,6 +79,10 @@ export default function Restaurant() {
                     <label>Phone</label>
                     <input className="form-control" required value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} />
                   </div>
+                </div>
+                <div className="form-group">
+                  <label>CNIC (13 digits)</label>
+                  <input className="form-control" value={form.cnic} onChange={e => setForm({...form, cnic: e.target.value.replace(/\D/g, '').slice(0, 13)})} placeholder="1234567890123" maxLength={13} />
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                   <div className="form-group">
