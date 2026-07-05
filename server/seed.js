@@ -4,6 +4,7 @@ const User = require('./models/User');
 const Room = require('./models/Room');
 const MenuItem = require('./models/MenuItem');
 const StaticContent = require('./models/StaticContent');
+const Inquiry = require('./models/Inquiry');
 
 dotenv.config();
 
@@ -12,13 +13,14 @@ const seedData = async () => {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('Connected to MongoDB for seeding...');
 
-    // Clear existing
+    // Clear existing data
     await User.deleteMany({});
     await Room.deleteMany({});
     await MenuItem.deleteMany({});
     await StaticContent.deleteMany({});
+    await Inquiry.deleteMany({});
 
-    // Create Owner account
+    // ── Create Staff Accounts ─────────────────────────────────────────────
     const owner = await User.create({
       name: 'Sajiid Ullah Khan',
       email: 'sajiidullahkhan0348@gmail.com',
@@ -28,7 +30,6 @@ const seedData = async () => {
     });
     console.log('✅ Owner created:', owner.email);
 
-    // Create Manager
     const manager = await User.create({
       name: 'Hotel Manager',
       email: 'manager@greenhilton.com',
@@ -38,7 +39,6 @@ const seedData = async () => {
     });
     console.log('✅ Manager created:', manager.email);
 
-    // Create Receptionist
     const receptionist = await User.create({
       name: 'Front Desk',
       email: 'reception@greenhilton.com',
@@ -48,7 +48,7 @@ const seedData = async () => {
     });
     console.log('✅ Receptionist created:', receptionist.email);
 
-    // Create Guest
+    // ── Create Guest ──────────────────────────────────────────────────────
     const guest = await User.create({
       name: 'Test Guest',
       email: 'guest@test.com',
@@ -58,7 +58,7 @@ const seedData = async () => {
     });
     console.log('✅ Guest created:', guest.email);
 
-    // Create Rooms
+    // ── Create Rooms ──────────────────────────────────────────────────────
     const rooms = await Room.insertMany([
       {
         name: 'Deluxe Mountain View Room',
@@ -103,39 +103,7 @@ const seedData = async () => {
     ]);
     console.log(`✅ ${rooms.length} rooms created`);
 
-    // Create Flats
-    const flats = await Room.insertMany([
-      {
-        name: 'Luxury Mountain Flat',
-        type: 'flat',
-        description: 'Fully furnished 2-bedroom flat with kitchen, living room, and a large terrace overlooking the mountains.',
-        price: 20000,
-        capacity: 4,
-        amenities: ['Full Kitchen', 'WiFi', 'TV', 'Washer', 'Parking', 'Terrace', 'Mountain View'],
-        images: [{ url: 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800', publicId: '' }],
-      },
-      {
-        name: 'Cozy Studio Flat',
-        type: 'flat',
-        description: 'Modern studio flat with kitchenette, perfect for extended stays.',
-        price: 12000,
-        capacity: 2,
-        amenities: ['Kitchenette', 'WiFi', 'TV', 'Hot Water', 'Parking'],
-        images: [{ url: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800', publicId: '' }],
-      },
-      {
-        name: 'Premium Family Flat',
-        type: 'flat',
-        description: '3-bedroom flat ideal for large families. Complete with kitchen, dining area, and garden access.',
-        price: 30000,
-        capacity: 8,
-        amenities: ['Full Kitchen', 'WiFi', 'TV', 'Garden', 'Parking', 'BBQ Area', '3 Bedrooms'],
-        images: [{ url: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800', publicId: '' }],
-      },
-    ]);
-    console.log(`✅ ${flats.length} flats created`);
-
-    // Create Hall
+    // ── Create Hall ───────────────────────────────────────────────────────
     await Room.create({
       name: 'Green Hilton Grand Wedding Hall',
       type: 'hall',
@@ -147,24 +115,24 @@ const seedData = async () => {
     });
     console.log('✅ Wedding hall created');
 
-    // Create Menu Items
+    // ── Create Menu Items ─────────────────────────────────────────────────
     const menuItems = await MenuItem.insertMany([
-      { name: 'Chicken Karahi', description: 'Traditional Peshawari karahi with fresh spices', price: 1200, category: 'main-course' },
-      { name: 'Mutton Biryani', description: 'Aromatic basmati rice with tender mutton', price: 800, category: 'rice' },
-      { name: 'Seekh Kebab', description: 'Minced meat kebabs grilled on charcoal', price: 600, category: 'bbq' },
-      { name: 'Chicken Tikka', description: 'Marinated chicken pieces grilled to perfection', price: 700, category: 'bbq' },
-      { name: 'Chapli Kebab', description: 'Famous Peshawari chapli kebabs', price: 500, category: 'appetizers' },
-      { name: 'Dal Makhani', description: 'Creamy black lentils slow-cooked overnight', price: 400, category: 'main-course' },
-      { name: 'Naan', description: 'Fresh tandoori naan bread', price: 50, category: 'main-course' },
-      { name: 'Green Tea (Kahwa)', description: 'Traditional Pashtun green tea with cardamom', price: 150, category: 'beverages' },
-      { name: 'Mango Lassi', description: 'Fresh mango yogurt drink', price: 200, category: 'beverages' },
-      { name: 'Kheer', description: 'Traditional rice pudding with cardamom & nuts', price: 250, category: 'desserts' },
-      { name: 'Gulab Jamun', description: 'Sweet milk dumplings in rose syrup', price: 200, category: 'desserts' },
-      { name: 'Pulao', description: 'Fragrant Afghani-style rice with meat', price: 700, category: 'rice' },
+      { name: 'Chicken Karahi',      description: 'Traditional Peshawari karahi with fresh spices',    price: 1200, category: 'main-course' },
+      { name: 'Mutton Biryani',      description: 'Aromatic basmati rice with tender mutton',           price: 800,  category: 'rice' },
+      { name: 'Seekh Kebab',         description: 'Minced meat kebabs grilled on charcoal',             price: 600,  category: 'bbq' },
+      { name: 'Chicken Tikka',       description: 'Marinated chicken pieces grilled to perfection',     price: 700,  category: 'bbq' },
+      { name: 'Chapli Kebab',        description: 'Famous Peshawari chapli kebabs',                     price: 500,  category: 'appetizers' },
+      { name: 'Dal Makhani',         description: 'Creamy black lentils slow-cooked overnight',         price: 400,  category: 'main-course' },
+      { name: 'Naan',                description: 'Fresh tandoori naan bread',                          price: 50,   category: 'main-course' },
+      { name: 'Green Tea (Kahwa)',   description: 'Traditional Pashtun green tea with cardamom',        price: 150,  category: 'beverages' },
+      { name: 'Mango Lassi',         description: 'Fresh mango yogurt drink',                           price: 200,  category: 'beverages' },
+      { name: 'Kheer',               description: 'Traditional rice pudding with cardamom & nuts',      price: 250,  category: 'desserts' },
+      { name: 'Gulab Jamun',         description: 'Sweet milk dumplings in rose syrup',                 price: 200,  category: 'desserts' },
+      { name: 'Pulao',               description: 'Fragrant Afghani-style rice with meat',              price: 700,  category: 'rice' },
     ]);
     console.log(`✅ ${menuItems.length} menu items created`);
 
-    // Create Static Content
+    // ── Create Static Content ─────────────────────────────────────────────
     await StaticContent.create({
       page: 'about',
       content: {
@@ -172,7 +140,7 @@ const seedData = async () => {
         body: 'Nestled in the breathtaking mountains of Shangla Top, KPK, Pakistan, Green Hilton Hotel offers a serene escape from the hustle and bustle of city life. Surrounded by lush green forests, crystal-clear streams, and panoramic mountain vistas, our hotel is the perfect destination for travelers seeking peace, adventure, and traditional Pashtun hospitality.\n\nEstablished with a vision to bring world-class hospitality to the beautiful Shangla region, we take pride in offering exceptional service while preserving the natural beauty that surrounds us.',
         mission: 'To provide world-class hospitality experiences that celebrate the natural beauty of Shangla while honoring our Pashtun traditions of warmth and generosity.',
         features: [
-          'Luxurious rooms & flats with mountain views',
+          'Luxurious rooms with panoramic mountain views',
           'Authentic Pashtun & Pakistani cuisine',
           'Grand wedding & event hall',
           'Guided mountain treks & nature walks',
@@ -195,11 +163,51 @@ const seedData = async () => {
     });
     console.log('✅ Static content created');
 
+    // ── Create Sample Inquiries with Staff Responses ───────────────────────
+    await Inquiry.insertMany([
+      {
+        name: 'Ali Hassan',
+        email: 'guest@test.com',
+        phone: '03001112233',
+        serviceType: 'hall',
+        message: 'I would like to inquire about booking the wedding hall for 400 guests on 15th September. What are your packages and availability?',
+        eventDate: new Date('2026-09-15'),
+        guestCount: 400,
+        status: 'resolved',
+        staffResponse: 'Thank you for your interest in our Grand Wedding Hall! We do have availability on September 15th. Our hall can comfortably seat 400 guests and the booking fee is PKR 150,000 which includes stage setup, sound system, and basic lighting. Our catering team can also arrange a full meal package starting from PKR 1,200 per head. Please contact us on 03481093662 to finalize the booking.',
+        respondedAt: new Date(),
+        respondedBy: manager._id,
+        staffNotes: 'Guest is serious. Offered meal package as upsell.',
+      },
+      {
+        name: 'Sara Khan',
+        email: 'guest@test.com',
+        phone: '03001112233',
+        serviceType: 'restaurant',
+        message: 'Do you offer group dining packages for 30-40 people? We are planning a corporate lunch.',
+        guestCount: 35,
+        status: 'in-progress',
+        staffResponse: 'Hello Sara! Yes, we offer group dining packages. We can arrange a set menu for 35 people at PKR 800 per head (Karahi, Biryani, Naan, and dessert). Please let us know your preferred date and we will confirm the reservation.',
+        respondedAt: new Date(),
+        respondedBy: receptionist._id,
+      },
+      {
+        name: 'Tariq Mehmood',
+        email: 'tariq@example.com',
+        phone: '03331234567',
+        serviceType: 'general',
+        message: 'What outdoor activities do you offer? I am planning a 3-day trip with my family.',
+        status: 'new',
+      },
+    ]);
+    console.log('✅ Sample inquiries created');
+
     console.log('\n🎉 Database seeded successfully!');
-    console.log('\n--- Login Credentials ---');
+    console.log('\n--- Staff Login (use /admin/login) ---');
     console.log('Owner:        sajiidullahkhan0348@gmail.com / owner123456');
     console.log('Manager:      manager@greenhilton.com / manager123456');
     console.log('Receptionist: reception@greenhilton.com / reception123456');
+    console.log('\n--- Guest Login (use /login) ---');
     console.log('Guest:        guest@test.com / guest123456');
 
     process.exit(0);

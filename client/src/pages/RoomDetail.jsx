@@ -15,14 +15,10 @@ export default function RoomDetail() {
   const [checkOut, setCheckOut] = useState('');
   const [guests, setGuests] = useState(1);
 
-  // Determine if this is accessed via /flats/:id or /rooms/:id
-  const isFlat = window.location.pathname.startsWith('/flats');
-
   useEffect(() => {
     const fetchRoom = async () => {
       try {
-        const endpoint = isFlat ? `/flats/${id}` : `/rooms/${id}`;
-        const { data } = await API.get(endpoint);
+        const { data } = await API.get(`/rooms/${id}`);
         setRoom(data.data);
       } catch (err) {
         console.error(err);

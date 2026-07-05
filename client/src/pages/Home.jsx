@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { FiHome, FiGrid, FiCoffee, FiHeart, FiCamera, FiStar, FiMapPin, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { FiHome, FiCoffee, FiHeart, FiCamera, FiStar, FiMapPin, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import API from '../api';
 
 const services = [
-  { icon: <FiHome />, title: 'Luxury Rooms', desc: 'Comfortable rooms with stunning mountain views and modern amenities.', link: '/rooms' },
-  { icon: <FiGrid />, title: 'Furnished Flats', desc: 'Spacious flats with full kitchens for extended family stays.', link: '/flats' },
+  { icon: <FiHome />, title: 'Luxury Rooms', desc: 'Comfortable rooms with stunning views of the Shangla mountains.', link: '/rooms' },
   { icon: <FiCoffee />, title: 'Restaurant', desc: 'Authentic Pashtun cuisine with fresh local ingredients.', link: '/restaurant' },
   { icon: <FiHeart />, title: 'Wedding Hall', desc: 'Grand hall for weddings and events with capacity for 500 guests.', link: '/hall' },
   { icon: <FiCamera />, title: 'Photo Gallery', desc: 'Explore the natural beauty and luxury of our property.', link: '/gallery' },

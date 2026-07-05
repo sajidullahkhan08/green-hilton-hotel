@@ -45,41 +45,6 @@ router.get('/rooms/:id', async (req, res, next) => {
   }
 });
 
-// ==================== FLATS ====================
-
-// @route   GET /api/flats
-router.get('/flats', async (req, res, next) => {
-  try {
-    const { minPrice, maxPrice, capacity, sort } = req.query;
-    const filter = { type: 'flat', isAvailable: true };
-
-    if (minPrice) filter.price = { ...filter.price, $gte: Number(minPrice) };
-    if (maxPrice) filter.price = { ...filter.price, $lte: Number(maxPrice) };
-    if (capacity) filter.capacity = { $gte: Number(capacity) };
-
-    let query = Room.find(filter);
-    if (sort === 'price_asc') query = query.sort({ price: 1 });
-    else if (sort === 'price_desc') query = query.sort({ price: -1 });
-    else query = query.sort({ createdAt: -1 });
-
-    const flats = await query;
-    res.json({ success: true, count: flats.length, data: flats });
-  } catch (error) {
-    next(error);
-  }
-});
-
-// @route   GET /api/flats/:id
-router.get('/flats/:id', async (req, res, next) => {
-  try {
-    const flat = await Room.findById(req.params.id);
-    if (!flat) return res.status(404).json({ success: false, message: 'Flat not found' });
-    res.json({ success: true, data: flat });
-  } catch (error) {
-    next(error);
-  }
-});
-
 // ==================== HALL ====================
 
 // @route   GET /api/hall
@@ -190,6 +155,23 @@ router.post('/inquiries', async (req, res, next) => {
     next(error);
   }
 });
+
+// @route   GET /api/inquiries/my — guest fetches their own inquiries by email
+router.get('/inquiries/my', async (req, res, next) => {
+  try {
+    const { email } = req.query;
+    if (!email) {
+      return res.status(400).json({ success: false, message: 'Email is required' });
+    }
+    const inquiries = await Inquiry.find({ email: email.toLowerCase() })
+      .populate('respondedBy', 'name role')
+      .sort({ createdAt: -1 });
+    res.json({ success: true, count: inquiries.length, data: inquiries });
+  } catch (error) {
+    next(error);
+  }
+});
+
 
 // ==================== BOOKINGS (No Login Required) ====================
 

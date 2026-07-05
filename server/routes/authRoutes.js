@@ -29,12 +29,13 @@ const sendTokenResponse = (user, statusCode, res) => {
   });
 };
 
-// @route   POST /api/auth/register
+const STAFF_ROLES = ['owner', 'manager', 'receptionist'];
+
+// @route   POST /api/auth/register  (guests only)
 router.post('/register', async (req, res, next) => {
   try {
     const { name, email, phone, password } = req.body;
 
-    // Check if user exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(400).json({ success: false, message: 'Email already registered' });
@@ -47,7 +48,8 @@ router.post('/register', async (req, res, next) => {
   }
 });
 
-// @route   POST /api/auth/login
+// @route   POST /api/auth/login  — CUSTOMER LOGIN ONLY
+// Staff trying to login here are rejected with a helpful message
 router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -64,6 +66,49 @@ router.post('/login', async (req, res, next) => {
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    // Block staff from using the customer login portal
+    if (STAFF_ROLES.includes(user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Staff accounts must use the Admin Login portal.',
+        redirectTo: '/admin/login',
+      });
+    }
+
+    sendTokenResponse(user, 200, res);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// @route   POST /api/auth/admin-login  — STAFF LOGIN ONLY
+// Guests/customers trying to login here are rejected
+router.post('/admin-login', async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ success: false, message: 'Please provide email and password' });
+    }
+
+    const user = await User.findOne({ email }).select('+password');
+    if (!user) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    const isMatch = await user.matchPassword(password);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    // Only allow staff roles
+    if (!STAFF_ROLES.includes(user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'This portal is for hotel staff only. Customers please use the main site.',
+      });
     }
 
     sendTokenResponse(user, 200, res);

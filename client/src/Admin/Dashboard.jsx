@@ -55,13 +55,6 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="stat-card">
-          <div className="stat-icon"><FiHome /></div>
-          <div className="stat-info">
-            <h3>{stats?.totalFlats || 0}</h3>
-            <p>Flats</p>
-          </div>
-        </div>
-        <div className="stat-card">
           <div className="stat-icon" style={{ background: '#fce7f3', color: '#9d174d' }}><FiMessageSquare /></div>
           <div className="stat-info">
             <h3>{stats?.newInquiries || 0}</h3>
@@ -83,7 +76,7 @@ export default function Dashboard() {
           <thead>
             <tr>
               <th>Guest</th>
-              <th>Room/Flat</th>
+              <th>Room</th>
               <th>Check-in</th>
               <th>Status</th>
               <th>Date</th>

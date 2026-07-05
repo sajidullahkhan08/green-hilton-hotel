@@ -45,7 +45,6 @@ export default function Navbar() {
             {servicesOpen && (
               <div className="dropdown-menu">
                 <Link to="/rooms" onClick={() => { setServicesOpen(false); setMobileOpen(false); }}>Rooms</Link>
-                <Link to="/flats" onClick={() => { setServicesOpen(false); setMobileOpen(false); }}>Flats</Link>
                 <Link to="/restaurant" onClick={() => { setServicesOpen(false); setMobileOpen(false); }}>Restaurant</Link>
                 <Link to="/hall" onClick={() => { setServicesOpen(false); setMobileOpen(false); }}>Wedding Hall</Link>
               </div>

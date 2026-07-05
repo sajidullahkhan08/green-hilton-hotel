@@ -28,7 +28,6 @@ router.get('/dashboard', authorize('owner', 'manager', 'receptionist'), async (r
     const pendingBookings = await Booking.countDocuments({ status: 'Pending Confirmation' });
     const confirmedBookings = await Booking.countDocuments({ status: 'Confirmed' });
     const totalRooms = await Room.countDocuments({ type: 'room' });
-    const totalFlats = await Room.countDocuments({ type: 'flat' });
     const newInquiries = await Inquiry.countDocuments({ status: 'new' });
     const totalGuests = await User.countDocuments({ role: 'guest' });
 
@@ -49,7 +48,6 @@ router.get('/dashboard', authorize('owner', 'manager', 'receptionist'), async (r
         pendingBookings,
         confirmedBookings,
         totalRooms,
-        totalFlats,
         newInquiries,
         totalGuests,
         totalRevenue,
@@ -153,7 +151,7 @@ router.post('/rooms', authorize('manager', 'receptionist'), roomUpload.array('im
   try {
     const roomData = { ...req.body, type: 'room' };
     if (req.body.amenities && typeof req.body.amenities === 'string') {
-      roomData.amenities = req.body.amenities.split(',').map(a => a.trim());
+      roomData.amenities = req.body.amenities.split(',').map(a => a.trim()).filter(Boolean);
     }
     if (req.files && req.files.length > 0) {
       roomData.images = req.files.map(f => ({ url: f.path, publicId: f.filename }));
@@ -167,22 +165,41 @@ router.post('/rooms', authorize('manager', 'receptionist'), roomUpload.array('im
 
 router.put('/rooms/:id', authorize('manager', 'receptionist'), roomUpload.array('images', 5), async (req, res, next) => {
   try {
+    const existing = await Room.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Room not found' });
+
     const updateData = { ...req.body };
     if (req.body.amenities && typeof req.body.amenities === 'string') {
-      updateData.amenities = req.body.amenities.split(',').map(a => a.trim());
+      updateData.amenities = req.body.amenities.split(',').map(a => a.trim()).filter(Boolean);
     }
+
+    // Handle removal of specific images
+    let existingImages = existing.images || [];
+    const removePublicIds = req.body.removeImages ? JSON.parse(req.body.removeImages) : [];
+    if (removePublicIds.length > 0) {
+      for (const pid of removePublicIds) {
+        if (pid) {
+          try { await cloudinary.uploader.destroy(pid); } catch (e) {}
+        }
+      }
+      existingImages = existingImages.filter(img => !removePublicIds.includes(img.publicId));
+    }
+
+    // Append newly uploaded images
     if (req.files && req.files.length > 0) {
       const newImages = req.files.map(f => ({ url: f.path, publicId: f.filename }));
-      const room = await Room.findById(req.params.id);
-      updateData.images = [...(room.images || []), ...newImages];
+      updateData.images = [...existingImages, ...newImages];
+    } else {
+      updateData.images = existingImages;
     }
+
     const room = await Room.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true });
-    if (!room) return res.status(404).json({ success: false, message: 'Room not found' });
     res.json({ success: true, data: room });
   } catch (error) {
     next(error);
   }
 });
+
 
 router.delete('/rooms/:id', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
@@ -200,70 +217,6 @@ router.delete('/rooms/:id', authorize('manager', 'receptionist'), async (req, re
 
     await Room.findByIdAndDelete(req.params.id);
     res.json({ success: true, message: 'Room deleted' });
-  } catch (error) {
-    next(error);
-  }
-});
-
-// ==================== FLATS CRUD (Manager + Receptionist) ====================
-
-router.get('/flats', authorize('manager', 'receptionist'), async (req, res, next) => {
-  try {
-    const flats = await Room.find({ type: 'flat' }).sort({ createdAt: -1 });
-    res.json({ success: true, count: flats.length, data: flats });
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.post('/flats', authorize('manager', 'receptionist'), roomUpload.array('images', 5), async (req, res, next) => {
-  try {
-    const flatData = { ...req.body, type: 'flat' };
-    if (req.body.amenities && typeof req.body.amenities === 'string') {
-      flatData.amenities = req.body.amenities.split(',').map(a => a.trim());
-    }
-    if (req.files && req.files.length > 0) {
-      flatData.images = req.files.map(f => ({ url: f.path, publicId: f.filename }));
-    }
-    const flat = await Room.create(flatData);
-    res.status(201).json({ success: true, data: flat });
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.put('/flats/:id', authorize('manager', 'receptionist'), roomUpload.array('images', 5), async (req, res, next) => {
-  try {
-    const updateData = { ...req.body };
-    if (req.body.amenities && typeof req.body.amenities === 'string') {
-      updateData.amenities = req.body.amenities.split(',').map(a => a.trim());
-    }
-    if (req.files && req.files.length > 0) {
-      const newImages = req.files.map(f => ({ url: f.path, publicId: f.filename }));
-      const flat = await Room.findById(req.params.id);
-      updateData.images = [...(flat.images || []), ...newImages];
-    }
-    const flat = await Room.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true });
-    if (!flat) return res.status(404).json({ success: false, message: 'Flat not found' });
-    res.json({ success: true, data: flat });
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.delete('/flats/:id', authorize('manager', 'receptionist'), async (req, res, next) => {
-  try {
-    const flat = await Room.findById(req.params.id);
-    if (!flat) return res.status(404).json({ success: false, message: 'Flat not found' });
-    if (flat.images && flat.images.length > 0) {
-      for (const img of flat.images) {
-        if (img.publicId) {
-          try { await cloudinary.uploader.destroy(img.publicId); } catch (e) { console.log('Cloudinary delete error:', e); }
-        }
-      }
-    }
-    await Room.findByIdAndDelete(req.params.id);
-    res.json({ success: true, message: 'Flat deleted' });
   } catch (error) {
     next(error);
   }
@@ -293,13 +246,37 @@ router.get('/hall', authorize('manager', 'receptionist'), async (req, res, next)
 router.put('/hall', authorize('manager', 'receptionist'), roomUpload.array('images', 5), async (req, res, next) => {
   try {
     let hall = await Room.findOne({ type: 'hall' });
-    const updateData = { ...req.body, type: 'hall' };
+    const updateData = { type: 'hall' };
+
+    if (req.body.name)        updateData.name        = req.body.name;
+    if (req.body.description) updateData.description = req.body.description;
+    if (req.body.price)       updateData.price       = Number(req.body.price);
+    if (req.body.capacity)    updateData.capacity    = Number(req.body.capacity);
     if (req.body.amenities && typeof req.body.amenities === 'string') {
-      updateData.amenities = req.body.amenities.split(',').map(a => a.trim());
+      updateData.amenities = req.body.amenities.split(',').map(a => a.trim()).filter(Boolean);
     }
+
+    // Handle image removals
+    let existingImages = hall ? (hall.images || []) : [];
+    const removePublicIds = req.body.removeImages
+      ? JSON.parse(req.body.removeImages)
+      : [];
+
+    if (removePublicIds.length > 0) {
+      for (const pid of removePublicIds) {
+        if (pid) {
+          try { await cloudinary.uploader.destroy(pid); } catch (e) {}
+        }
+      }
+      existingImages = existingImages.filter(img => !removePublicIds.includes(img.publicId));
+    }
+
+    // Append new uploads
     if (req.files && req.files.length > 0) {
       const newImages = req.files.map(f => ({ url: f.path, publicId: f.filename }));
-      updateData.images = [...(hall ? hall.images || [] : []), ...newImages];
+      updateData.images = [...existingImages, ...newImages];
+    } else {
+      updateData.images = existingImages;
     }
 
     if (hall) {
@@ -312,6 +289,7 @@ router.put('/hall', authorize('manager', 'receptionist'), roomUpload.array('imag
     next(error);
   }
 });
+
 
 // ==================== GALLERY (Manager Only) ====================
 
@@ -433,11 +411,22 @@ router.get('/inquiries', authorize('manager', 'receptionist'), async (req, res, 
 
 router.put('/inquiries/:id', authorize('manager', 'receptionist'), async (req, res, next) => {
   try {
+    const { status, staffNotes, staffResponse } = req.body;
+    const updateData = {};
+    if (status !== undefined) updateData.status = status;
+    if (staffNotes !== undefined) updateData.staffNotes = staffNotes;
+    if (staffResponse !== undefined) {
+      updateData.staffResponse = staffResponse;
+      if (staffResponse.trim()) {
+        updateData.respondedAt = new Date();
+        updateData.respondedBy = req.user._id;
+      }
+    }
     const inquiry = await Inquiry.findByIdAndUpdate(
       req.params.id,
-      { status: req.body.status, staffNotes: req.body.staffNotes },
+      updateData,
       { new: true, runValidators: true }
-    );
+    ).populate('respondedBy', 'name role');
     if (!inquiry) return res.status(404).json({ success: false, message: 'Inquiry not found' });
     res.json({ success: true, data: inquiry });
   } catch (error) {
@@ -567,6 +556,59 @@ router.delete('/users/:id', authorize('manager'), async (req, res, next) => {
     const user = await User.findByIdAndDelete(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
     res.json({ success: true, message: 'User deleted' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==================== STAFF SELF-PROFILE (All Staff) ====================
+
+// GET own profile
+router.get('/profile', async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    res.json({ success: true, data: user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Update own profile (name, email, phone)
+router.put('/profile', async (req, res, next) => {
+  try {
+    const { name, email, phone } = req.body;
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { name, email, phone },
+      { new: true, runValidators: true }
+    );
+    res.json({ success: true, data: user, message: 'Profile updated successfully' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Change own password
+router.put('/profile/password', async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, message: 'Please provide current and new password' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 6 characters' });
+    }
+
+    const user = await User.findById(req.user._id).select('+password');
+    const isMatch = await user.matchPassword(currentPassword);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+    }
+
+    user.password = newPassword;
+    await user.save(); // triggers bcrypt pre-save hook
+    res.json({ success: true, message: 'Password changed successfully' });
   } catch (error) {
     next(error);
   }

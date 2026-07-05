@@ -9,6 +9,7 @@ const inquirySchema = new mongoose.Schema({
   email: {
     type: String,
     required: [true, 'Please provide your email'],
+    lowercase: true,
     match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email'],
   },
   phone: {
@@ -37,6 +38,18 @@ const inquirySchema = new mongoose.Schema({
   },
   staffNotes: {
     type: String,
+  },
+  // Staff response visible to the guest
+  staffResponse: {
+    type: String,
+    default: '',
+  },
+  respondedAt: {
+    type: Date,
+  },
+  respondedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
   },
   createdAt: {
     type: Date,

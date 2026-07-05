@@ -31,13 +31,12 @@ export default function BookingForm() {
   useEffect(() => {
     const fetchRooms = async () => {
       try {
-        const endpoint = serviceType === 'flat' ? '/flats' : '/rooms';
-        const { data } = await API.get(endpoint);
+        const { data } = await API.get('/rooms');
         setRooms(data.data);
       } catch (err) { console.error(err); }
     };
     fetchRooms();
-  }, [serviceType]);
+  }, []);
 
   useEffect(() => {
     if (selectedRoom && checkIn && checkOut) {
@@ -164,17 +163,9 @@ export default function BookingForm() {
 
               {/* Booking Details */}
               <div className="form-group">
-                <label>Service Type *</label>
-                <select className="form-control" value={serviceType} onChange={e => { setServiceType(e.target.value); setSelectedRoom(''); }}>
-                  <option value="room">Room</option>
-                  <option value="flat">Flat</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Select {serviceType === 'flat' ? 'Flat' : 'Room'} *</label>
+                <label>Select Room *</label>
                 <select className="form-control" required value={selectedRoom} onChange={e => setSelectedRoom(e.target.value)}>
-                  <option value="">Choose...</option>
+                  <option value="">Choose a room...</option>
                   {rooms.map(r => (
                     <option key={r._id} value={r._id}>{r.name} — PKR {r.price?.toLocaleString()}/night</option>
                   ))}

@@ -5,6 +5,8 @@ const AuthContext = createContext(null);
 
 export const useAuth = () => useContext(AuthContext);
 
+const STAFF_ROLES = ['owner', 'manager', 'receptionist'];
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -31,8 +33,19 @@ export function AuthProvider({ children }) {
     setLoading(false);
   };
 
+  // Customer login — /login portal
   const login = async (email, password) => {
     const { data } = await API.post('/auth/login', { email, password });
+    if (data.success) {
+      localStorage.setItem('token', data.token);
+      setUser(data.user);
+    }
+    return data;
+  };
+
+  // Staff login — /admin/login portal
+  const adminLogin = async (email, password) => {
+    const { data } = await API.post('/auth/admin-login', { email, password });
     if (data.success) {
       localStorage.setItem('token', data.token);
       setUser(data.user);
@@ -57,7 +70,10 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const value = { user, loading, login, register, logout, checkAuth };
+  const isStaff = user && STAFF_ROLES.includes(user.role);
+  const isGuest = user && user.role === 'guest';
+
+  const value = { user, loading, login, adminLogin, register, logout, checkAuth, isStaff, isGuest };
 
   return (
     <AuthContext.Provider value={value}>

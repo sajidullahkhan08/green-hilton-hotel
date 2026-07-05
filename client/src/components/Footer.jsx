@@ -17,7 +17,6 @@ export default function Footer() {
         <div className="footer-col">
           <h4>Quick Links</h4>
           <Link to="/rooms">Rooms</Link>
-          <Link to="/flats">Flats</Link>
           <Link to="/restaurant">Restaurant</Link>
           <Link to="/hall">Wedding Hall</Link>
           <Link to="/gallery">Gallery</Link>

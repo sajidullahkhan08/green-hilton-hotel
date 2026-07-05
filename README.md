@@ -1,92 +1,125 @@
 # 🏨 Green Hilton Hotel Management System
 
-A full-stack **MERN** (MongoDB, Express.js, React, Node.js) web application for the **Green Hilton Hotel** — a luxury mountain retreat located at **Shangla Top, District Shangla, KPK, Pakistan**.
-
-The system provides a public-facing booking website for guests and a secure, role-based admin dashboard for hotel staff to manage bookings, inventory, inquiries, gallery, and more.
+A full-stack MERN (MongoDB, Express.js, React, Node.js) hotel management web application for **Green Hilton Hotel**, located at **Shangla Top, KPK, Pakistan**. The system provides a complete public-facing booking website for guests and a fully isolated, role-gated staff administration dashboard.
 
 ---
 
-## 📋 Table of Contents
+## 🌟 Live Features
 
-- [Features](#-features)
-- [Tech Stack](#-tech-stack)
-- [Color System & Branding](#-color-system--branding)
-- [Project Structure](#-project-structure)
-- [Getting Started](#-getting-started)
-- [Environment Variables](#-environment-variables)
-- [Database Seeding](#-database-seeding)
-- [Login Credentials](#-login-credentials)
-- [API Endpoints](#-api-endpoints)
-- [RBAC — Role-Based Access Control](#-rbac--role-based-access-control)
-- [Booking & Payment Workflow](#-booking--payment-workflow)
-- [Cloudinary Setup](#-cloudinary-setup)
-- [Notifications (Email & SMS)](#-notifications-email--sms)
-- [Pages & Routes](#-pages--routes)
-- [Screenshots](#-screenshots)
+### 🌐 Public Website (Customer-Facing)
+- **Home Page** — Hero carousel with hotel images, services overview, featured rooms, stats
+- **Rooms** — Browse all available rooms with filters, images, amenities, and pricing
+- **Room Detail** — Full room view, image gallery, availability check, booking CTA
+- **Wedding Hall** — Dedicated hall page with photo gallery, capacity, and pricing
+- **Restaurant** — Full menu with categories (BBQ, Main Course, Rice, Beverages, Desserts)
+- **Gallery** — Cloudinary-hosted photo gallery with lightbox view
+- **About** — Dynamic content (editable from admin), hotel history, mission
+- **Contact** — Contact form, hotel address, hours
+- **Booking Form** — Guests can book without creating an account (name, CNIC, email, phone, payment proof upload)
+- **Dark Mode** — Full dark/light mode toggle persisted in localStorage
 
----
+### 👤 Guest Account (Optional)
+- **Register / Login** — Optional guest account at `/login` and `/register`
+- **My Profile** — Tabbed view:
+  - **My Bookings** — All past/current bookings, status badges, cancel option, payment receipt link
+  - **My Inquiries** — All submitted inquiries with staff response visible (expandable cards)
 
-## ✨ Features
-
-### Public (Guest) Side
-- 🏔️ **Hero Landing Page** with mountain imagery and call-to-action
-- 🛏️ **Rooms & Flats** listing with price filters and capacity sorting
-- 🍽️ **Restaurant Menu** with categorized dishes and reservation inquiry form
-- 💒 **Wedding Hall** details with event inquiry form
-- 🖼️ **Photo Gallery** with category filters and lightbox viewer
-- ℹ️ **About & Contact** pages with dynamic content from the database
-- 🔐 **Guest Authentication** — Register, Login (JWT), Profile with booking history
-- 📝 **Booking System** — Date selection, room picker, price/deposit calculation, JazzCash/EasyPaisa receipt upload
-- ❌ **Cancel Pending Bookings** from the guest profile
-
-### Admin Dashboard
-- 📊 **Dashboard** — Live stats: total bookings, pending, confirmed, rooms, flats, inquiries, guests
-- 📋 **Bookings Management** — View all bookings, inspect payment proofs, **confirm** or **reject** bookings (triggers email & SMS)
-- 🏠 **Rooms CRUD** — Add, edit, delete rooms with amenities and Cloudinary images
-- 🏢 **Flats CRUD** — Full management of furnished flats
-- 💒 **Hall Configuration** — Update wedding hall details, pricing, amenities
-- 🍽️ **Menu CRUD** — Manage restaurant menu items by category
-- 🖼️ **Gallery Management** — Upload/delete images to Cloudinary
-- 💬 **Inquiries Management** — View and update status of guest inquiries
-- 📝 **Static Content Editor** — Edit About and Contact page content (JSON editor)
-- 👥 **User Management** (Owner only) — Create, edit, delete staff accounts
-
-### Security
-- 🔑 **JWT Authentication** with HTTP-Only cookies + Bearer token fallback
-- 🛡️ **RBAC Middleware** — Role-checked on every protected endpoint
-- 🔒 **Three Staff Roles**: Owner > Manager > Receptionist (each with tiered permissions)
+### 🔐 Separate Admin Portal (`/admin/login`)
+- Completely isolated from the customer login at `/login`
+- Staff-only — guests attempting to log in are rejected with a `403` and redirected
+- Customer accounts attempting staff login are rejected and guided to the correct portal
 
 ---
 
-## 🛠️ Tech Stack
+## 🛡️ Staff Admin Dashboard (`/admin`)
 
-| Layer         | Technology                                        |
-| :------------ | :------------------------------------------------ |
-| **Frontend**  | React 19 (Vite 7), React Router 7, Axios          |
-| **Styling**   | Vanilla CSS with custom properties, Google Fonts (Inter + Outfit) |
-| **Backend**   | Node.js, Express.js 4                             |
-| **Database**  | MongoDB Atlas (Mongoose 8)                        |
-| **Auth**      | JSON Web Tokens (jsonwebtoken), bcryptjs           |
-| **Media**     | Cloudinary SDK + Multer (multer-storage-cloudinary)|
-| **Email**     | Nodemailer (Gmail SMTP)                           |
-| **Icons**     | react-icons (Feather icons)                       |
-| **Toasts**    | react-hot-toast                                   |
+Accessible **only** at `/admin` after authenticating at `/admin/login`. Guests and unauthenticated users are hard-redirected away by both the `StaffRoute` guard in the frontend and JWT + role checks on every backend route.
+
+### Role-Based Access
+
+| Feature | Owner | Manager | Receptionist |
+|:---|:---:|:---:|:---:|
+| Dashboard / Analytics | ✅ | ✅ | ✅ |
+| Bookings | ❌ | ✅ | ✅ |
+| Inquiries | ❌ | ✅ | ✅ |
+| Rooms | ❌ | ✅ | ✅ |
+| Hall Config | ❌ | ✅ | ✅ |
+| Menu | ❌ | ✅ | ✅ |
+| Gallery | ❌ | ✅ | ❌ |
+| Hero Slides | ❌ | ✅ | ❌ |
+| Content | ❌ | ✅ | ❌ |
+| Users | ❌ | ✅ | ❌ |
+| My Profile | ✅ | ✅ | ✅ |
+
+### Admin Modules
+
+#### 📊 Dashboard
+- Total bookings, pending approvals, confirmed, rooms count
+- New inquiries, registered guests
+- Revenue & deposit totals
+- Recent bookings table
+
+#### 📅 Bookings
+- Full CRUD: view, confirm, reject, complete, cancel
+- Filter by status (Pending, Confirmed, Rejected, Completed, Cancelled)
+- Payment proof image viewer
+
+#### 💬 Inquiries — *Custom Response*
+- Full inquiry detail modal with **custom response textarea**
+- Response is saved with `respondedAt` timestamp and `respondedBy` (staff name/role)
+- Staff can also update inquiry status and write internal notes
+- Guest-visible response shows in the guest's **My Inquiries** tab with staff name/role
+
+#### 🛏️ Rooms — *Real Image Upload*
+- Full CRUD with **real photo upload** (up to 5 images per room)
+- Image preview grid with per-image remove button (deletes from Cloudinary)
+- Table shows room thumbnail
+- Supports adding/removing images when editing an existing room
+
+#### 🎪 Hall Config — *Real Image Upload*
+- Edit hall name, description, price, capacity, amenities
+- **Real photo upload** for hall images (up to 5)
+- Side-by-side form + image management layout
+- Supports adding/removing hall photos anytime
+
+#### 🍽️ Menu
+- Full CRUD with image upload per menu item
+- Category filtering (BBQ, Appetizers, Main Course, Rice, Beverages, Desserts)
+
+#### 🖼️ Gallery
+- Upload photos to hotel gallery (displayed on public Gallery page)
+- Delete photos (removes from Cloudinary)
+
+#### 🎞️ Hero Slides
+- Manage home page hero carousel images, captions, and ordering
+
+#### 📝 Content
+- Edit About page and Contact page content in-browser
+
+#### 👥 Users
+- Create, edit, delete staff accounts (Manager only)
+- Assign roles: owner, manager, receptionist, guest
+
+#### 👤 My Profile (Staff)
+- Every staff member has their own profile in the admin dashboard
+- Edit name, email, phone
+- Separate **Change Password** section (requires current password verification)
 
 ---
 
-## 🎨 Color System & Branding
+## 🏗️ Tech Stack
 
-The aesthetic is an **Emerald Green → Soft Pink** gradient symbolizing nature and warmth.
-
-| Element             | Hex Code    | CSS Variable         | Usage                                      |
-| :------------------ | :---------- | :------------------- | :----------------------------------------- |
-| **Green Start**     | `#059669`   | `--primary-600`      | Gradient start, buttons, key UI lines      |
-| **Green Base**      | `#10b981`   | `--primary-500`      | Text accents, success messages              |
-| **Green Hover**     | `#047857`   | `--primary-700`      | Button/link hover states                   |
-| **Pink End/Accent** | `#ff7ea0`   | `--accent-pink`      | Gradient end, active nav, small highlights |
-| **Light Pink**      | `#ffb3c9`   | `--accent-pink-100`  | Subtle section backgrounds                 |
-| **Dark Pink**       | `#ff6f94`   | `--accent-pink-700`  | Error/warning highlights                   |
-| **Primary Gradient**| `#059669 → #ff7ea0` | `--gradient-primary` | Logo, CTA buttons, feature icons  |
+| Layer | Technology |
+|:---|:---|
+| Frontend | React 18, React Router v6, Vite |
+| Styling | Vanilla CSS, CSS Variables, Dark Mode |
+| Backend | Node.js, Express.js |
+| Database | MongoDB Atlas, Mongoose ODM |
+| Auth | JWT (JSON Web Tokens), bcryptjs |
+| File Storage | Cloudinary (rooms, hall, gallery, menu, bookings) |
+| HTTP Client | Axios |
+| Notifications | react-hot-toast |
+| Icons | react-icons (Feather) |
 
 ---
 
@@ -94,434 +127,234 @@ The aesthetic is an **Emerald Green → Soft Pink** gradient symbolizing nature 
 
 ```
 green-hilton-hotel/
-├── .gitignore
-├── README.md
-│
-├── client/                          # React Frontend (Vite)
-│   ├── .env                         # VITE_API_URL
-│   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js
+├── client/                         # React frontend (Vite)
 │   └── src/
-│       ├── main.jsx                 # App entry point
-│       ├── App.jsx                  # Router + all routes
-│       ├── api.js                   # Axios instance with JWT interceptor
-│       ├── index.css                # Complete CSS design system
-│       │
+│       ├── Admin/
+│       │   ├── AdminLayout.jsx     # Sidebar nav + StaffRoute guard
+│       │   ├── Dashboard.jsx
+│       │   ├── InquiriesModule.jsx # Custom response modal
+│       │   ├── StaffProfile.jsx    # Staff self-profile (NEW)
+│       │   ├── Bookings/
+│       │   │   └── BookingsModule.jsx
+│       │   ├── Inventory/
+│       │   │   ├── RoomsCRUD.jsx   # Image upload + removal
+│       │   │   ├── HallConfigCRUD.jsx  # Image upload + removal
+│       │   │   └── MenuCRUD.jsx
+│       │   ├── Users/
+│       │   │   └── UsersModule.jsx
+│       │   ├── GalleryModule.jsx
+│       │   ├── HeroSlidesModule.jsx
+│       │   ├── InquiriesModule.jsx
+│       │   └── StaticContentModule.jsx
 │       ├── context/
-│       │   └── AuthContext.jsx      # Auth state (login/register/logout)
-│       │
-│       ├── components/
-│       │   ├── Navbar.jsx           # Gradient logo, links, Services dropdown, Book Now CTA
-│       │   └── Footer.jsx           # Hotel info, quick links, contact
-│       │
+│       │   ├── AuthContext.jsx     # login() + adminLogin() + isStaff/isGuest
+│       │   └── ThemeContext.jsx
 │       ├── pages/
-│       │   ├── Home.jsx             # Hero banner, 7 service cards, CTA
-│       │   ├── Rooms.jsx            # Room listing with filters
-│       │   ├── Flats.jsx            # Flat listing with filters
-│       │   ├── RoomDetail.jsx       # Detail page + booking sidebar
-│       │   ├── Restaurant.jsx       # Menu display + reservation form
-│       │   ├── WeddingHall.jsx      # Hall details + event inquiry form
-│       │   ├── Gallery.jsx          # Image grid + lightbox
-│       │   ├── About.jsx            # Dynamic about content
-│       │   ├── Contact.jsx          # Contact info + inquiry form
-│       │   ├── Login.jsx            # Login form
-│       │   ├── Register.jsx         # Registration form
-│       │   ├── Profile.jsx          # User info + My Bookings table
-│       │   └── BookingForm.jsx      # Booking + payment proof upload
-│       │
-│       └── Admin/
-│           ├── AdminLayout.jsx      # Sidebar navigation, role-based menus
-│           ├── Dashboard.jsx        # Stats cards + recent bookings
-│           ├── GalleryModule.jsx    # Upload/delete Cloudinary images
-│           ├── InquiriesModule.jsx  # Inquiry queue management
-│           ├── StaticContentModule.jsx # About/Contact JSON editor
-│           ├── Bookings/
-│           │   └── BookingsModule.jsx  # Payment verification, confirm/reject
-│           ├── Inventory/
-│           │   ├── RoomsCRUD.jsx    # Room management
-│           │   ├── FlatsCRUD.jsx    # Flat management
-│           │   ├── HallConfigCRUD.jsx # Hall configuration
-│           │   └── MenuCRUD.jsx     # Restaurant menu management
-│           └── Users/
-│               └── UsersModule.jsx  # Staff account management (Owner only)
+│       │   ├── AdminLogin.jsx      # Standalone dark staff portal (/admin/login)
+│       │   ├── Login.jsx           # Customer portal only (/login)
+│       │   ├── Register.jsx
+│       │   ├── Profile.jsx         # Tabbed: Bookings + Inquiries w/ responses
+│       │   ├── Home.jsx
+│       │   ├── Rooms.jsx
+│       │   ├── RoomDetail.jsx
+│       │   ├── Restaurant.jsx
+│       │   ├── WeddingHall.jsx
+│       │   ├── Gallery.jsx
+│       │   ├── About.jsx
+│       │   ├── Contact.jsx
+│       │   └── BookingForm.jsx
+│       ├── components/
+│       │   ├── Navbar.jsx
+│       │   └── Footer.jsx
+│       ├── api.js                  # Axios instance
+│       ├── App.jsx                 # Routes + StaffRoute guard
+│       └── index.css               # All styles + dark mode + new components
 │
-└── server/                          # Node/Express Backend API
-    ├── .env                         # MONGO_URI, JWT_SECRET, CLOUDINARY_KEYS
-    ├── package.json
-    ├── server.js                    # Express app, middleware, route mounting
-    ├── seed.js                      # Database seed script
-    │
-    ├── config/
-    │   ├── db.js                    # Mongoose connection
-    │   └── cloudinary.js            # Cloudinary SDK config
-    │
-    ├── middleware/
-    │   ├── authMiddleware.js        # JWT verification (cookie + Bearer)
-    │   ├── rbacMiddleware.js        # Role-based authorization factory
-    │   ├── uploadMiddleware.js      # Multer + Cloudinary storage
-    │   └── errorHandler.js          # Global error handler
-    │
+└── server/                         # Express backend
     ├── models/
-    │   ├── User.js                  # name, email, phone, password, role
-    │   ├── Room.js                  # name, type, price, capacity, amenities, images[]
-    │   ├── Booking.js               # user, room, dates, status, paymentProof, deposit
-    │   ├── Inquiry.js               # name, email, serviceType, message, status
-    │   ├── Gallery.js               # imageUrl, publicId, caption, category
-    │   ├── MenuItem.js              # name, price, category, description
-    │   └── StaticContent.js         # page, content (JSON), updatedBy
-    │
+    │   ├── User.js
+    │   ├── Room.js
+    │   ├── Booking.js
+    │   ├── Inquiry.js              # + staffResponse, respondedAt, respondedBy
+    │   ├── MenuItem.js
+    │   ├── Gallery.js
+    │   ├── HeroSlide.js
+    │   └── StaticContent.js
     ├── routes/
-    │   ├── authRoutes.js            # POST register/login/logout, GET me
-    │   ├── publicRoutes.js          # GET rooms/flats/hall/menu/gallery/content, POST bookings/inquiries
-    │   └── adminRoutes.js           # Full CRUD (RBAC-protected)
-    │
-    └── utils/
-        └── notifications.js         # Email (Nodemailer) + SMS stubs
+    │   ├── authRoutes.js           # /login (guest) + /admin-login (staff)
+    │   ├── adminRoutes.js          # All staff-only routes + /admin/profile
+    │   └── publicRoutes.js         # Public + /inquiries/my
+    ├── middleware/
+    │   └── auth.js                 # protect, authorize, optionalProtect
+    ├── seed.js                     # Database seeder (no flats)
+    └── index.js                    # Express app entry
 ```
 
 ---
 
-## 🚀 Getting Started
+## 🔐 Authentication & Security
+
+### Two Separate Login Portals
+
+| Portal | URL | Who Can Login |
+|:---|:---|:---|
+| Customer Portal | `/login` | Guests only — staff get a `403` + redirect message |
+| Admin Portal | `/admin/login` | Staff only — guests get a `403` |
+
+### Frontend Guards
+- **`ProtectedRoute`** — requires any authenticated user (e.g. `/profile`)
+- **`StaffRoute`** — requires staff role; unauthenticated → `/admin/login`, guests → `/`
+
+### Backend Guards
+- `protect` middleware — verifies JWT on every admin route
+- `authorize(...roles)` — role-based access per route
+- `/admin/profile/password` — requires current password verification before changing
+
+---
+
+## 🚀 Setup & Installation
 
 ### Prerequisites
+- Node.js 18+
+- MongoDB Atlas account
+- Cloudinary account
 
-- **Node.js** v18+ and **npm**
-- **MongoDB Atlas** account (connection string provided)
-- **Cloudinary** account (free tier — for image uploads)
-
-### Installation
+### 1. Clone & Install
 
 ```bash
-# 1. Clone or navigate to the project
+git clone <repo-url>
 cd green-hilton-hotel
 
-# 2. Install server dependencies
-cd server
-npm install
+# Install backend dependencies
+cd server && npm install
 
-# 3. Install client dependencies
-cd ../client
-npm install
+# Install frontend dependencies
+cd ../client && npm install
 ```
 
-### Running the Application
+### 2. Configure Environment Variables
 
-Open **two terminals**:
-
-```bash
-# Terminal 1 — Backend API (port 5000)
-cd server
-npm run dev
-
-# Terminal 2 — Frontend Dev Server (port 5173)
-cd client
-npm run dev
-```
-
-Then open your browser at **http://localhost:5173**
-
----
-
-## 🔧 Environment Variables
-
-### Server (`server/.env`)
+Create `server/.env`:
 
 ```env
-PORT=5000
-NODE_ENV=development
-MONGO_URI=mongodb+srv://<user>:<password>@cluster0.amcjbfb.mongodb.net/greenHiltonHotel?appName=Cluster0
-JWT_SECRET=ghh_jwt_secret_key_2026_super_secure_token
+MONGO_URI=mongodb+srv://<user>:<password>@cluster0.amcjbfb.mongodb.net/?appName=Cluster0
+JWT_SECRET=your_strong_jwt_secret_here
 JWT_EXPIRE=7d
-COOKIE_EXPIRE=7
+PORT=5000
 
-# Cloudinary (sign up at cloudinary.com)
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
-
-# Email (Gmail SMTP)
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_EMAIL=your@gmail.com
-SMTP_PASSWORD=your_app_password
-FROM_EMAIL=your@gmail.com
-FROM_NAME=Green Hilton Hotel
-
-# SMS (third-party API)
-SMS_API_KEY=your_sms_api_key
 ```
 
-### Client (`client/.env`)
-
-```env
-VITE_API_URL=http://localhost:5000/api
-```
-
----
-
-## 🌱 Database Seeding
-
-The seed script populates the database with sample data for testing:
+### 3. Seed the Database
 
 ```bash
 cd server
-npm run seed
+node seed.js
 ```
 
 This creates:
-- **4 User accounts** (Owner, Manager, Receptionist, Guest)
-- **4 Rooms** (Deluxe Mountain View, Standard Double, Family Suite, Economy Single)
-- **3 Flats** (Luxury Mountain, Cozy Studio, Premium Family)
-- **1 Wedding Hall** (Grand Hall with 500 capacity)
-- **12 Menu Items** (Karahi, Biryani, Kebabs, Kahwa, Kheer, etc.)
-- **Static Content** for About and Contact pages
+- 4 staff accounts (owner, manager, receptionist, guest)
+- 4 hotel rooms with Unsplash photos
+- 1 wedding hall
+- 12 menu items
+- Static about + contact content
+- 3 sample inquiries (2 with staff responses)
 
-> ⚠️ **Warning**: Running the seed script clears all existing data before inserting fresh records.
+### 4. Run the Application
 
----
+```bash
+# Start backend (from /server)
+npm run dev
 
-## 🔑 Login Credentials
-
-After seeding, use these accounts to test:
-
-| Role             | Email                             | Password         | Access Level                          |
-| :--------------- | :-------------------------------- | :--------------- | :------------------------------------ |
-| **Owner**        | `sajiidullahkhan0348@gmail.com`   | `owner123456`    | Full access — all CRUD + user mgmt    |
-| **Manager**      | `manager@greenhilton.com`         | `manager123456`  | All CRUD except user management       |
-| **Receptionist** | `reception@greenhilton.com`       | `reception123456` | Bookings + inquiries (read-only on inventory) |
-| **Guest**        | `guest@test.com`                  | `guest123456`    | Public site + profile + bookings      |
-
----
-
-## 📡 API Endpoints
-
-### Authentication (`/api/auth`)
-
-| Method | Endpoint            | Description             | Auth |
-| :----- | :------------------ | :---------------------- | :--- |
-| POST   | `/api/auth/register`| Guest registration      | ❌   |
-| POST   | `/api/auth/login`   | Login → JWT cookie      | ❌   |
-| POST   | `/api/auth/logout`  | Clear auth cookie       | ❌   |
-| GET    | `/api/auth/me`      | Get current user        | ✅   |
-
-### Public (`/api`)
-
-| Method | Endpoint                   | Description                       | Auth |
-| :----- | :------------------------- | :-------------------------------- | :--- |
-| GET    | `/api/rooms`               | List available rooms (filterable) | ❌   |
-| GET    | `/api/rooms/:id`           | Single room details               | ❌   |
-| GET    | `/api/flats`               | List available flats              | ❌   |
-| GET    | `/api/flats/:id`           | Single flat details               | ❌   |
-| GET    | `/api/hall`                | Wedding hall details              | ❌   |
-| GET    | `/api/menu`                | Restaurant menu (filterable by category) | ❌ |
-| GET    | `/api/gallery`             | Gallery images (filterable)       | ❌   |
-| GET    | `/api/content/:page`       | Static content (about/contact)    | ❌   |
-| POST   | `/api/inquiries`           | Submit an inquiry                 | ❌   |
-| POST   | `/api/bookings`            | Create booking + upload receipt   | ✅ Guest |
-| GET    | `/api/bookings/my`         | Guest's own bookings              | ✅ Guest |
-| PUT    | `/api/bookings/:id/cancel` | Cancel a pending booking          | ✅ Guest |
-
-### Admin (`/api/admin`) — All require authentication + RBAC
-
-| Method | Endpoint                           | Description                | Min Role       |
-| :----- | :--------------------------------- | :------------------------- | :------------- |
-| GET    | `/api/admin/dashboard`             | Dashboard statistics       | Receptionist   |
-| GET    | `/api/admin/bookings`              | All bookings (filterable)  | Receptionist   |
-| PUT    | `/api/admin/bookings/:id/confirm`  | Confirm + notify guest     | Receptionist   |
-| PUT    | `/api/admin/bookings/:id/reject`   | Reject + reason + notify   | Receptionist   |
-| PUT    | `/api/admin/bookings/:id/complete` | Mark as completed          | Receptionist   |
-| GET    | `/api/admin/rooms`                 | List all rooms             | Receptionist   |
-| POST   | `/api/admin/rooms`                 | Create room                | Manager        |
-| PUT    | `/api/admin/rooms/:id`             | Update room                | Manager        |
-| DELETE | `/api/admin/rooms/:id`             | Delete room                | Manager        |
-| GET    | `/api/admin/flats`                 | List all flats             | Receptionist   |
-| POST   | `/api/admin/flats`                 | Create flat                | Manager        |
-| PUT    | `/api/admin/flats/:id`             | Update flat                | Manager        |
-| DELETE | `/api/admin/flats/:id`             | Delete flat                | Manager        |
-| GET    | `/api/admin/hall`                  | Get hall config            | Receptionist   |
-| PUT    | `/api/admin/hall`                  | Update hall config         | Manager        |
-| GET    | `/api/admin/menu`                  | List menu items            | Manager        |
-| POST   | `/api/admin/menu`                  | Create menu item           | Manager        |
-| PUT    | `/api/admin/menu/:id`              | Update menu item           | Manager        |
-| DELETE | `/api/admin/menu/:id`              | Delete menu item           | Manager        |
-| GET    | `/api/admin/gallery`               | List gallery images        | Manager        |
-| POST   | `/api/admin/gallery`               | Upload image (Cloudinary)  | Manager        |
-| DELETE | `/api/admin/gallery/:id`           | Delete image               | Manager        |
-| GET    | `/api/admin/inquiries`             | List inquiries             | Receptionist   |
-| PUT    | `/api/admin/inquiries/:id`         | Update inquiry status      | Receptionist   |
-| GET    | `/api/admin/content/:page`         | Get page content           | Manager        |
-| PUT    | `/api/admin/content/:page`         | Update page content        | Manager        |
-| GET    | `/api/admin/users`                 | List all users             | **Owner**      |
-| POST   | `/api/admin/users`                 | Create staff account       | **Owner**      |
-| PUT    | `/api/admin/users/:id`             | Update user                | **Owner**      |
-| DELETE | `/api/admin/users/:id`             | Delete user                | **Owner**      |
-
----
-
-## 🛡️ RBAC — Role-Based Access Control
-
-Access is enforced via two middleware layers applied to every admin route:
-
-1. **`authMiddleware.js`** — Verifies the JWT (checks HTTP-only cookie first, then `Authorization: Bearer` header). Attaches the user to `req.user`.
-2. **`rbacMiddleware.js`** — Checks `req.user.role` against allowed roles. Returns `403 Forbidden` if unauthorized.
-
-### Permission Matrix
-
-| Capability                         | Owner | Manager | Receptionist | Guest |
-| :--------------------------------- | :---: | :-----: | :----------: | :---: |
-| View admin dashboard               | ✅    | ✅      | ✅           | ❌    |
-| Confirm / reject bookings          | ✅    | ✅      | ✅           | ❌    |
-| View inquiries                     | ✅    | ✅      | ✅           | ❌    |
-| CRUD rooms / flats / hall          | ✅    | ✅      | ❌ (read only)| ❌   |
-| CRUD menu items                    | ✅    | ✅      | ❌           | ❌    |
-| Manage gallery                     | ✅    | ✅      | ❌           | ❌    |
-| Edit static content                | ✅    | ✅      | ❌           | ❌    |
-| Manage staff accounts              | ✅    | ❌      | ❌           | ❌    |
-| Make bookings                      | ❌    | ❌      | ❌           | ✅    |
-| Cancel own pending bookings        | ❌    | ❌      | ❌           | ✅    |
-
----
-
-## 💳 Booking & Payment Workflow
-
-This system uses a **manual deposit verification** model suited for JazzCash / EasyPaisa in Pakistan:
-
-```
-┌─────────────┐     ┌──────────────────┐     ┌─────────────────────┐
-│  1. Guest    │     │  2. Backend      │     │  3. Staff Action    │
-│  Books Room  │────▶│  Creates Booking │────▶│  Views in Admin     │
-│  + Uploads   │     │  status: Pending │     │  /admin/bookings    │
-│  Receipt     │     │  paymentProof: ✓ │     │                     │
-└─────────────┘     └──────────────────┘     └──────┬──────────────┘
-                                                     │
-                                    ┌────────────────┼────────────────┐
-                                    ▼                                 ▼
-                           ┌──────────────┐                  ┌──────────────┐
-                           │  ✅ Confirm  │                  │  ❌ Reject   │
-                           │  status:     │                  │  status:     │
-                           │  Confirmed   │                  │  Rejected    │
-                           │              │                  │  + reason    │
-                           └──────┬───────┘                  └──────┬───────┘
-                                  │                                  │
-                                  ▼                                  ▼
-                          📧 Email + 📱 SMS              📧 Email + 📱 SMS
-                          sent to guest                  sent to guest
+# Start frontend (from /client)
+npm run dev
 ```
 
-**Key Details:**
-- Deposit amount is automatically calculated at **25%** of the total price
-- Guest uploads a JazzCash/EasyPaisa screenshot as payment proof
-- Payment proof is uploaded to **Cloudinary** (`/payment-proofs` folder)
-- Staff can click the proof image to enlarge and verify against their accounts
-- On confirm/reject, the system sends **email** (Nodemailer) and **SMS** (stub) notifications
+---
+
+## 🔑 Default Credentials
+
+> **Note:** After seeding, use the correct login portal.
+
+### Staff — use `/admin/login`
+| Role | Email | Password |
+|:---|:---|:---|
+| Owner | sajiidullahkhan0348@gmail.com | owner123456 |
+| Manager | manager@greenhilton.com | manager123456 |
+| Receptionist | reception@greenhilton.com | reception123456 |
+
+### Guest — use `/login`
+| Role | Email | Password |
+|:---|:---|:---|
+| Guest | guest@test.com | guest123456 |
 
 ---
 
-## ☁️ Cloudinary Setup
+## 📡 API Reference
 
-Image uploads (gallery, room images, payment receipts) require a **Cloudinary** account:
+### Public Endpoints
 
-1. Go to [cloudinary.com](https://cloudinary.com) and sign up (free tier is sufficient)
-2. From the **Dashboard**, copy:
-   - **Cloud Name**
-   - **API Key**
-   - **API Secret**
-3. Update `server/.env`:
-   ```env
-   CLOUDINARY_CLOUD_NAME=your_actual_cloud_name
-   CLOUDINARY_API_KEY=your_actual_api_key
-   CLOUDINARY_API_SECRET=your_actual_api_secret
-   ```
-4. Restart the server
+| Method | Route | Description |
+|:---|:---|:---|
+| GET | `/api/rooms` | Get all rooms |
+| GET | `/api/rooms/:id` | Get room by ID |
+| GET | `/api/hall` | Get hall config |
+| GET | `/api/menu` | Get full menu |
+| GET | `/api/gallery` | Get gallery images |
+| GET | `/api/hero-slides` | Get hero carousel slides |
+| GET | `/api/content/:page` | Get static page content |
+| POST | `/api/inquiries` | Submit a new inquiry |
+| GET | `/api/inquiries/my?email=` | Get guest's own inquiries by email |
+| POST | `/api/bookings` | Create a booking (no auth required) |
+| GET | `/api/bookings/my` | Get own bookings (auth required) |
+| PUT | `/api/bookings/:id/cancel` | Cancel own booking |
 
-Images are organized into Cloudinary folders:
-| Folder                          | Used For                    |
-| :------------------------------ | :-------------------------- |
-| `green-hilton-hotel/hotel-gallery` | Public gallery images     |
-| `green-hilton-hotel/payment-proofs`| Booking receipt uploads   |
-| `green-hilton-hotel/rooms`       | Room & flat images         |
-| `green-hilton-hotel/menu`        | Menu item images            |
+### Auth Endpoints
 
----
+| Method | Route | Description |
+|:---|:---|:---|
+| POST | `/api/auth/register` | Guest registration |
+| POST | `/api/auth/login` | Guest login (staff rejected) |
+| POST | `/api/auth/admin-login` | Staff login (guests rejected) |
+| GET | `/api/auth/me` | Get current user |
+| POST | `/api/auth/logout` | Logout |
 
-## 📧 Notifications (Email & SMS)
+### Admin Endpoints (JWT Required, Role-Based)
 
-### Email (Nodemailer)
-- Uses **Gmail SMTP** by default
-- To enable, set up a [Google App Password](https://support.google.com/accounts/answer/185833) and update `SMTP_PASSWORD` in `server/.env`
-- Currently **stubbed** — logs email content to console until SMTP credentials are configured
-
-### SMS
-- Currently **stubbed** with console logging
-- Ready to integrate with a third-party SMS API (e.g., Twilio, local Pakistani providers)
-- Replace the stub in `server/utils/notifications.js` with your provider's SDK
-
----
-
-## 🗺️ Pages & Routes
-
-### Public Routes (with Navbar + Footer)
-
-| Path               | Component          | Description                               |
-| :----------------- | :----------------- | :---------------------------------------- |
-| `/`                | `Home`             | Hero banner, 7 service cards, CTA section |
-| `/rooms`           | `Rooms`            | Room listing with sort/capacity filters   |
-| `/rooms/:id`       | `RoomDetail`       | Room detail + booking sidebar             |
-| `/flats`           | `Flats`            | Flat listing with sort filter             |
-| `/flats/:id`       | `RoomDetail`       | Flat detail + booking sidebar             |
-| `/restaurant`      | `Restaurant`       | Menu display + reservation inquiry        |
-| `/hall`            | `WeddingHall`      | Hall details + event inquiry form         |
-| `/gallery`         | `Gallery`          | Image grid with category filters          |
-| `/about`           | `About`            | Dynamic about page from database          |
-| `/contact`         | `Contact`          | Contact info + general inquiry form       |
-| `/login`           | `Login`            | Auth — redirects staff to `/admin`        |
-| `/register`        | `Register`         | Guest registration                        |
-| `/profile`         | `Profile` 🔒       | User info + My Bookings table             |
-| `/booking`         | `BookingForm` 🔒   | Booking with payment proof upload         |
-
-### Admin Routes (with Sidebar Layout — 🔒 JWT + RBAC)
-
-| Path                | Component            | Min Role      |
-| :------------------ | :------------------- | :------------ |
-| `/admin`            | `Dashboard`          | Receptionist  |
-| `/admin/bookings`   | `BookingsModule`     | Receptionist  |
-| `/admin/inquiries`  | `InquiriesModule`    | Receptionist  |
-| `/admin/rooms`      | `RoomsCRUD`          | Manager       |
-| `/admin/flats`      | `FlatsCRUD`          | Manager       |
-| `/admin/hall`       | `HallConfigCRUD`     | Manager       |
-| `/admin/menu`       | `MenuCRUD`           | Manager       |
-| `/admin/gallery`    | `GalleryModule`      | Manager       |
-| `/admin/content`    | `StaticContentModule`| Manager       |
-| `/admin/users`      | `UsersModule`        | **Owner**     |
+| Method | Route | Roles |
+|:---|:---|:---|
+| GET | `/api/admin/dashboard` | all staff |
+| GET/PUT | `/api/admin/inquiries` | manager, receptionist |
+| PUT | `/api/admin/inquiries/:id` | manager, receptionist |
+| GET/POST/PUT/DELETE | `/api/admin/rooms` | manager, receptionist |
+| GET/PUT | `/api/admin/hall` | manager, receptionist |
+| GET/POST/PUT/DELETE | `/api/admin/menu` | manager, receptionist |
+| GET/POST/DELETE | `/api/admin/gallery` | manager |
+| GET/POST/PUT/DELETE | `/api/admin/hero-slides` | manager |
+| GET/PUT | `/api/admin/content/:page` | manager |
+| GET/POST/PUT/DELETE | `/api/admin/users` | manager |
+| GET/PUT | `/api/admin/profile` | all staff |
+| PUT | `/api/admin/profile/password` | all staff |
 
 ---
 
-## 📸 Screenshots
+## 🔄 Key Architectural Decisions
 
-### Homepage Hero
-The landing page features a mountain hero image with the emerald-to-pink gradient overlay, the hotel logo in gradient text, and prominent "Book Your Stay" CTA button.
-
-### Rooms Listing
-Displays room cards fetched from MongoDB with images, amenities badges, capacity info, pricing in PKR, and "View Details" buttons.
-
-### Restaurant Menu
-Categorized menu (Appetizers, BBQ & Grills, Beverages, Desserts, etc.) with item names, descriptions, and prices in PKR.
-
-### Admin Dashboard
-Stats cards showing total bookings, pending approvals, confirmed bookings, rooms, flats, new inquiries, and registered guests. Recent bookings table below.
+1. **No Flats** — The "Flats" service type has been completely removed from both frontend and backend. The system supports Rooms, Hall, and Restaurant only.
+2. **Dual Login Portals** — Separate JWT-authenticated portals prevent staff dashboard exposure to guest sessions.
+3. **Guest-Optional Booking** — Booking doesn't require a guest account; all required details are collected in the form.
+4. **Inquiry Responses Visible to Guests** — Staff replies are stored in the Inquiry model and displayed in the guest's Profile page under "My Inquiries".
+5. **Real Image Uploads** — Rooms and Hall photos are uploaded directly to Cloudinary via the admin interface, with per-image removal support.
+6. **Staff Profile in Admin** — Staff manage their own credentials inside the admin dashboard, completely separate from the public guest profile page.
 
 ---
 
-## 📄 License
+## 📸 Cloudinary Configuration
 
-This project is proprietary software built for **Green Hilton Hotel**, Shangla Top, KPK, Pakistan.
+All images (room photos, hall photos, gallery, menu, hero slides, payment proofs) are stored in Cloudinary under the `green_hilton` folder. Image upload is handled via `multer-storage-cloudinary` on the backend.
 
 ---
 
-## 👤 Author
-
-**Sajidullah Khan**
-- 📧 sajiidullahkhan0348@gmail.com
-- 📱 03481093662
-- 📍 Shangla Top, District Shangla, KPK, Pakistan
+*Built with ❤️ for Green Hilton Hotel, Shangla Top, KPK, Pakistan.*
