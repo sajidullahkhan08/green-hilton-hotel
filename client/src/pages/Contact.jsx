@@ -1,118 +1,339 @@
-import { useState, useEffect } from 'react';
-import { FiPhone, FiMail, FiMapPin, FiClock } from 'react-icons/fi';
-import API from '../api';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import API, { getErrorMessage, getFieldErrors } from '../api';
+import usePageTitle from '../hooks/usePageTitle';
+import { useAuth } from '../context/auth';
+import Field from '../components/ui/Field';
+import Icon from '../components/ui/Icon';
+import PageLoader from '../components/ui/Loader';
+import Plaque from '../components/ui/Plaque';
+import TopoField from '../components/ui/TopoField';
+
+const INQUIRY_TYPES = [
+  ['general', 'A general question'],
+  ['room', 'A stay in the house'],
+  ['restaurant', 'A table in the kitchen'],
+  ['hall', 'An event at The Ridge Hall'],
+];
+
+const INITIAL = {
+  name: '',
+  email: '',
+  phone: '',
+  serviceType: 'general',
+  eventDate: '',
+  guestCount: '',
+  message: '',
+};
 
 export default function Contact() {
-  const [contactInfo, setContactInfo] = useState(null);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
+  usePageTitle('Contact the desk');
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  const [details, setDetails] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState(() => ({
+    ...INITIAL,
+    serviceType: INQUIRY_TYPES.some(([key]) => key === params.get('type')) ? params.get('type') : 'general',
+    eventDate: params.get('date') || '',
+  }));
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    const fetchContent = async () => {
-      try {
-        const { data } = await API.get('/content/contact');
-        setContactInfo(data.data?.content);
-      } catch (err) { console.error(err); }
+    let cancelled = false;
+
+    API.get('/content/contact')
+      .then(({ data }) => {
+        if (!cancelled) setDetails(data.data?.content || null);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
     };
-    fetchContent();
   }, []);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (!user) return;
+    setForm((current) => ({
+      ...current,
+      name: current.name || user.name || '',
+      email: current.email || user.email || '',
+      phone: current.phone || user.phone || '',
+    }));
+  }, [user]);
+
+  const update = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }));
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
+  const showEventFields = form.serviceType === 'hall' || form.serviceType === 'restaurant';
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setError('');
+
+    const payload = {
+      name: form.name,
+      email: form.email,
+      phone: form.phone,
+      serviceType: form.serviceType,
+      message: form.message,
+    };
+    if (showEventFields && form.eventDate) payload.eventDate = form.eventDate;
+    if (showEventFields && form.guestCount) payload.guestCount = Number(form.guestCount);
+
     try {
-      await API.post('/inquiries', { ...form, serviceType: 'general' });
-      toast.success('Message sent! We will get back to you soon.');
-      setForm({ name: '', email: '', phone: '', message: '' });
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to send');
+      await API.post('/inquiries', payload);
+      setSent(true);
+      toast.success('Your message reached the desk');
+    } catch (requestError) {
+      setFieldErrors(getFieldErrors(requestError));
+      setError(getErrorMessage(requestError));
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const info = contactInfo || { phone: '03481093662', email: 'sajiidullahkhan0348@gmail.com', address: 'Shangla Top, KPK, Pakistan', hours: 'Open 24/7' };
+  if (loading) return <PageLoader label="Finding the desk" />;
+
+  const phone = details?.phone || '0348 109 3662';
+  const email = details?.email || 'reservations@greenhilton.pk';
+  const coords = details?.coordinates;
+  const coordinates =
+    coords && typeof coords === 'object'
+      ? [
+          coords.latitude != null ? `N ${coords.latitude}°` : null,
+          coords.longitude != null ? `E ${coords.longitude}°` : null,
+          coords.elevation || null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'N 34°46′ · E 72°50′'
+      : coords || 'N 34°46′ · E 72°50′';
 
   return (
-    <div>
-      <div className="page-header">
-        <h1>Contact Us</h1>
-        <p>We'd love to hear from you</p>
-      </div>
-
-      <div className="container section">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3rem', maxWidth: 1000, margin: '0 auto' }}>
+    <>
+      <header className="page-head">
+        <div className="shell page-head__inner">
           <div>
-            <h2 style={{ marginBottom: '1.5rem' }}>Get in <span className="gradient-text">Touch</span></h2>
-            <p style={{ color: 'var(--gray-500)', marginBottom: '2rem', lineHeight: 1.7 }}>
-              Have a question about our rooms, services, or want to make a reservation?
-              Reach out to us directly or fill out the form.
+            <p className="eyebrow">Front desk · open 24 hours</p>
+            <h1>A person answers, not a form.</h1>
+            <p className="lead page-head__lead">
+              Call for anything urgent — the road, a late arrival, a lost bag. For dates, menus
+              and events, send a note below and the desk replies within one working day.
             </p>
+          </div>
+          <div className="page-head__aside">
+            <span className="mono">Direct line</span>
+            <strong>{phone}</strong>
+          </div>
+        </div>
+      </header>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                <div className="contact-icon-box">
-                  <FiMapPin size={20} />
-                </div>
-                <div>
-                  <h4 style={{ marginBottom: '0.25rem' }}>Address</h4>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>{info.address}</p>
-                </div>
-              </div>
+      <section className="section">
+        <div className="shell contact-grid">
+          <div>
+            <h2 className="display-3">The desk</h2>
+            {details?.address && <p className="ink-muted" style={{ marginTop: '0.9rem' }}>{details.address}</p>}
 
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                <div className="contact-icon-box">
-                  <FiPhone size={20} />
-                </div>
-                <div>
-                  <h4 style={{ marginBottom: '0.25rem' }}>Phone</h4>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>{info.phone}</p>
-                </div>
+            <dl className="contact-list">
+              <div className="contact-row">
+                <dt>Telephone</dt>
+                <dd>
+                  <a className="text-link" href={`tel:${String(phone).replace(/[^+0-9]/g, '')}`}>
+                    {phone}
+                  </a>
+                </dd>
               </div>
+              <div className="contact-row">
+                <dt>Email</dt>
+                <dd>
+                  <a className="text-link" href={`mailto:${email}`}>
+                    {email}
+                  </a>
+                </dd>
+              </div>
+              <div className="contact-row">
+                <dt>Hours</dt>
+                <dd>{details?.hours || 'Reception open 24 hours'}</dd>
+              </div>
+              <div className="contact-row">
+                <dt>Bookings</dt>
+                <dd>
+                  Deposits verified by hand ·{' '}
+                  <Link className="text-link" to="/track">
+                    track a booking
+                  </Link>
+                </dd>
+              </div>
+            </dl>
 
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                <div className="contact-icon-box">
-                  <FiMail size={20} />
-                </div>
-                <div>
-                  <h4 style={{ marginBottom: '0.25rem' }}>Email</h4>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>{info.email}</p>
-                </div>
+            <div className="location-plate">
+              <div className="topofield location-plate__topo" aria-hidden="true">
+                <TopoField rings={7} />
               </div>
+              <span className="location-plate__label">Shangla Top · Khyber Pakhtunkhwa</span>
+              <span className="location-plate__coord">{coordinates}</span>
+            </div>
 
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                <div className="contact-icon-box">
-                  <FiClock size={20} />
-                </div>
-                <div>
-                  <h4 style={{ marginBottom: '0.25rem' }}>Hours</h4>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>{info.hours}</p>
-                </div>
-              </div>
+            <div style={{ marginTop: '1.25rem' }}>
+              <Plaque coordinates={coordinates} />
             </div>
           </div>
 
-          <div className="card" style={{ padding: '2rem' }}>
-            <h3 style={{ marginBottom: '1.5rem' }}>Send a Message</h3>
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Full Name *</label>
-                <input className="form-control" required value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
+          <div className="form-section">
+            {sent ? (
+              <div className="stack">
+                <span className="eyebrow">Message received</span>
+                <h2 className="display-4">It is with the desk.</h2>
+                <p className="ink-muted">
+                  We reply within one working day. If the matter is urgent, call{' '}
+                  <a className="text-link" href={`tel:${String(phone).replace(/[^+0-9]/g, '')}`}>
+                    {phone}
+                  </a>{' '}
+                  and someone will pick up.
+                </p>
+                <div className="cluster">
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    onClick={() => {
+                      setForm((current) => ({ ...INITIAL, name: current.name, email: current.email, phone: current.phone }));
+                      setSent(false);
+                    }}
+                  >
+                    Send another note
+                  </button>
+                  {user?.role === 'guest' && (
+                    <Link to="/profile" className="btn btn--quiet">
+                      My inquiries
+                    </Link>
+                  )}
+                </div>
               </div>
-              <div className="form-group">
-                <label>Email *</label>
-                <input type="email" className="form-control" required value={form.email} onChange={e => setForm({...form, email: e.target.value})} />
-              </div>
-              <div className="form-group">
-                <label>Phone *</label>
-                <input className="form-control" required value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} />
-              </div>
-              <div className="form-group">
-                <label>Message *</label>
-                <textarea className="form-control" required rows="4" value={form.message} onChange={e => setForm({...form, message: e.target.value})} placeholder="How can we help you?" />
-              </div>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Send Message</button>
-            </form>
+            ) : (
+              <form onSubmit={submit} noValidate>
+                <div className="form-section__head">
+                  <span className="form-section__num">01</span>
+                  <h2 className="form-section__title">Write to the desk</h2>
+                </div>
+
+                {error && (
+                  <div className="form-error" role="alert" style={{ marginBottom: '1rem' }}>
+                    <Icon name="alert" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div className="form-grid">
+                  <Field label="Your name" htmlFor="contact-name" error={fieldErrors.name}>
+                    <input
+                      id="contact-name"
+                      className="field__control"
+                      value={form.name}
+                      onChange={update('name')}
+                      autoComplete="name"
+                      aria-invalid={Boolean(fieldErrors.name)}
+                    />
+                  </Field>
+                  <Field label="Email" htmlFor="contact-email" error={fieldErrors.email}>
+                    <input
+                      id="contact-email"
+                      className="field__control"
+                      type="email"
+                      value={form.email}
+                      onChange={update('email')}
+                      autoComplete="email"
+                      aria-invalid={Boolean(fieldErrors.email)}
+                    />
+                  </Field>
+                  <Field label="Phone" htmlFor="contact-phone" error={fieldErrors.phone}>
+                    <input
+                      id="contact-phone"
+                      className="field__control"
+                      type="tel"
+                      value={form.phone}
+                      onChange={update('phone')}
+                      autoComplete="tel"
+                      aria-invalid={Boolean(fieldErrors.phone)}
+                    />
+                  </Field>
+                  <Field label="This is about" htmlFor="contact-type" error={fieldErrors.serviceType}>
+                    <select id="contact-type" className="field__control" value={form.serviceType} onChange={update('serviceType')}>
+                      {INQUIRY_TYPES.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+
+                  {showEventFields && (
+                    <>
+                      <Field label="Preferred date" htmlFor="contact-date" optional error={fieldErrors.eventDate}>
+                        <input
+                          id="contact-date"
+                          className="field__control"
+                          type="date"
+                          value={form.eventDate}
+                          onChange={update('eventDate')}
+                        />
+                      </Field>
+                      <Field label="Guests" htmlFor="contact-guests" optional error={fieldErrors.guestCount}>
+                        <input
+                          id="contact-guests"
+                          className="field__control"
+                          type="number"
+                          min="1"
+                          max="5000"
+                          value={form.guestCount}
+                          onChange={update('guestCount')}
+                        />
+                      </Field>
+                    </>
+                  )}
+                </div>
+
+                <Field
+                  label="Message"
+                  htmlFor="contact-message"
+                  error={fieldErrors.message}
+                  hint="10 characters or more. Tell us what you need and we will reply with a straight answer."
+                  className="field--full"
+                >
+                  <textarea
+                    id="contact-message"
+                    className="field__control"
+                    value={form.message}
+                    onChange={update('message')}
+                    aria-invalid={Boolean(fieldErrors.message)}
+                    placeholder="Dates, questions about the road, dietary needs, event plans…"
+                  />
+                </Field>
+
+                <button
+                  type="submit"
+                  className="btn btn--signal btn--block"
+                  disabled={submitting}
+                  style={{ marginTop: '1.25rem' }}
+                >
+                  {submitting ? 'Sending…' : 'Send to the desk'}
+                  {!submitting && <Icon name="arrowRight" />}
+                </button>
+              </form>
+            )}
           </div>
         </div>
-      </div>
-    </div>
+      </section>
+    </>
   );
 }

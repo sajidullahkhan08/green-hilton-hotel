@@ -1,250 +1,519 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import API from '../api';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import {
-  FiUser, FiCalendar, FiMessageSquare, FiCheckCircle,
-  FiClock, FiAlertCircle, FiX, FiMail, FiPhone,
-} from 'react-icons/fi';
+import API, { absoluteApiUrl, getErrorMessage, getFieldErrors } from '../api';
+import { useAuth, ROLE_LABELS } from '../context/auth';
+import usePageTitle from '../hooks/usePageTitle';
+import { formatDate, formatMoney, initials, statusTone } from '../utils/format';
+import Field from '../components/ui/Field';
+import Icon from '../components/ui/Icon';
+import Modal from '../components/ui/Modal';
+import StatusBadge from '../components/ui/StatusBadge';
+import { LoadingBlock } from '../components/ui/Loader';
 
-const BOOKING_BADGE = {
-  'Pending Confirmation': 'badge-warning',
-  'Confirmed':            'badge-success',
-  'Rejected':             'badge-danger',
-  'Cancelled':            'badge-danger',
-  'Completed':            'badge-info',
-};
+const TABS = [
+  ['bookings', 'Bookings'],
+  ['inquiries', 'Inquiries'],
+  ['details', 'Details'],
+  ['security', 'Password'],
+];
 
-const INQUIRY_BADGE = {
-  'new':         { cls: 'badge-warning',  icon: <FiAlertCircle size={11} />, label: 'New' },
-  'in-progress': { cls: 'badge-info',     icon: <FiClock size={11} />,       label: 'In Progress' },
-  'resolved':    { cls: 'badge-success',  icon: <FiCheckCircle size={11} />, label: 'Resolved' },
+const INQUIRY_TYPE_LABELS = {
+  general: 'General',
+  room: 'A stay',
+  restaurant: 'A table',
+  hall: 'An event',
 };
 
 export default function Profile() {
-  const { user } = useAuth();
-  const [tab, setTab]             = useState('bookings');
-  const [bookings, setBookings]   = useState([]);
+  usePageTitle('My bookings');
+  const { user, refresh, logout } = useAuth();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState('bookings');
+  const [bookings, setBookings] = useState([]);
   const [inquiries, setInquiries] = useState([]);
-  const [loadB, setLoadB]         = useState(true);
-  const [loadI, setLoadI]         = useState(false);
-  const [selectedInq, setSelectedInq] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
-  // Fetch bookings on mount
+  const [details, setDetails] = useState({ name: '', email: '', phone: '' });
+  const [detailErrors, setDetailErrors] = useState({});
+  const [savingDetails, setSavingDetails] = useState(false);
+
+  const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirm: '' });
+  const [passwordErrors, setPasswordErrors] = useState({});
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+
   useEffect(() => {
-    const fetchBookings = async () => {
-      try {
-        const { data } = await API.get('/bookings/my');
-        setBookings(data.data);
-      } catch (err) { console.error(err); }
-      setLoadB(false);
+    let cancelled = false;
+
+    const load = async () => {
+      const [bookingsResult, inquiriesResult] = await Promise.allSettled([
+        API.get('/bookings/my'),
+        API.get('/inquiries/my'),
+      ]);
+      if (cancelled) return;
+
+      if (bookingsResult.status === 'fulfilled') setBookings(bookingsResult.value.data.data || []);
+      if (inquiriesResult.status === 'fulfilled') setInquiries(inquiriesResult.value.data.data || []);
+      if (bookingsResult.status === 'rejected' && inquiriesResult.status === 'rejected') {
+        setLoadError(getErrorMessage(bookingsResult.reason, 'Your page could not be loaded.'));
+      }
+      setLoading(false);
     };
-    fetchBookings();
+
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Fetch inquiries when tab switches to inquiries
   useEffect(() => {
-    if (tab !== 'inquiries' || !user?.email) return;
-    setLoadI(true);
-    const fetchInquiries = async () => {
-      try {
-        const { data } = await API.get(`/inquiries/my?email=${encodeURIComponent(user.email)}`);
-        setInquiries(data.data);
-      } catch (err) { console.error(err); }
-      setLoadI(false);
-    };
-    fetchInquiries();
-  }, [tab, user?.email]);
+    if (!user) return;
+    setDetails({ name: user.name || '', email: user.email || '', phone: user.phone || '' });
+  }, [user]);
 
-  const handleCancel = async (id) => {
-    if (!window.confirm('Cancel this booking?')) return;
+  const cancelBooking = async () => {
+    if (!cancelTarget) return;
+    setCancelling(true);
     try {
-      await API.put(`/bookings/${id}/cancel`);
+      await API.put(`/bookings/${cancelTarget._id}/cancel`, { reason: cancelReason });
+      setBookings((current) =>
+        current.map((booking) =>
+          booking._id === cancelTarget._id ? { ...booking, status: 'Cancelled', cancellationReason: cancelReason } : booking
+        )
+      );
       toast.success('Booking cancelled');
-      setBookings(bookings.map(b => b._id === id ? { ...b, status: 'Cancelled' } : b));
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to cancel');
+      setCancelTarget(null);
+      setCancelReason('');
+    } catch (requestError) {
+      toast.error(getErrorMessage(requestError));
+    } finally {
+      setCancelling(false);
     }
   };
 
-  const ibadge = (status) => {
-    const cfg = INQUIRY_BADGE[status] || INQUIRY_BADGE['new'];
+  const saveDetails = async (event) => {
+    event.preventDefault();
+    setSavingDetails(true);
+    setDetailErrors({});
+    try {
+      await API.put('/auth/me', details);
+      await refresh();
+      toast.success('Details saved');
+    } catch (requestError) {
+      setDetailErrors(getFieldErrors(requestError));
+      toast.error(getErrorMessage(requestError));
+    } finally {
+      setSavingDetails(false);
+    }
+  };
+
+  const savePassword = async (event) => {
+    event.preventDefault();
+    setPasswordErrors({});
+    if (passwords.newPassword !== passwords.confirm) {
+      setPasswordErrors({ confirm: 'The passwords do not match' });
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await API.put('/auth/me/password', {
+        currentPassword: passwords.currentPassword,
+        newPassword: passwords.newPassword,
+      });
+      toast.success('Password changed. Sign in again.');
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (requestError) {
+      setPasswordErrors(getFieldErrors(requestError));
+      toast.error(getErrorMessage(requestError));
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  if (!user) return null;
+
+  const activeBookings = bookings.filter((booking) =>
+    ['Pending Confirmation', 'Confirmed'].includes(booking.status)
+  );
+
+  const renderBookings = () => {
+    if (loading) return <LoadingBlock label="Reading your page" />;
+    if (loadError) {
+      return (
+        <div className="form-error" role="alert">
+          <Icon name="alert" />
+          <span>{loadError}</span>
+        </div>
+      );
+    }
+    if (!bookings.length) {
+      return (
+        <div className="empty">
+          <span className="empty__mark">
+            <Icon name="calendar" />
+          </span>
+          <span className="empty__eyebrow">No bookings yet</span>
+          <h3 className="empty__title">The register has no dates for you.</h3>
+          <p>When you send a request it will appear here, with its reference and deposit status.</p>
+          <Link to="/booking" className="btn btn--signal">
+            Check dates <Icon name="arrowRight" />
+          </Link>
+        </div>
+      );
+    }
+
     return (
-      <span className={`badge ${cfg.cls}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-        {cfg.icon} {cfg.label}
-      </span>
+      <div className="booking-list">
+        {bookings.map((booking) => {
+          const tone = statusTone(booking.status);
+          const toneClass = tone === 'pending' || tone === 'confirmed' ? ` booking-card--${tone}` : '';
+          const cancellable = ['Pending Confirmation', 'Confirmed'].includes(booking.status);
+          const reason = booking.rejectionReason || booking.cancellationReason;
+
+          return (
+            <article className={`booking-card${toneClass}`} key={booking._id}>
+              <div className="booking-card__head">
+                <div>
+                  <span className="booking-card__code">{booking.code}</span>
+                  <p className="ink-muted" style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>
+                    {booking.room?.name || 'The house'} {booking.serviceType === 'hall' ? '· event day' : ''}
+                  </p>
+                </div>
+                <StatusBadge status={booking.status} />
+              </div>
+
+              <div className="booking-card__grid">
+                <div>
+                  <span className="booking-card__label">Arrive</span>
+                  <span className="booking-card__value">{formatDate(booking.checkIn)}</span>
+                </div>
+                <div>
+                  <span className="booking-card__label">{booking.serviceType === 'hall' ? 'Event ends' : 'Depart'}</span>
+                  <span className="booking-card__value">{formatDate(booking.checkOut)}</span>
+                </div>
+                <div>
+                  <span className="booking-card__label">Guests</span>
+                  <span className="booking-card__value">{booking.guests}</span>
+                </div>
+                <div>
+                  <span className="booking-card__label">Total / deposit</span>
+                  <span className="booking-card__value">
+                    {formatMoney(booking.totalPrice)} · {formatMoney(booking.depositAmount)}
+                  </span>
+                </div>
+              </div>
+
+              {reason && <p className="booking-card__reason">{reason}</p>}
+
+              <div className="booking-card__actions">
+                <Link
+                  to={`/track?code=${booking.code}&email=${encodeURIComponent(booking.guestEmail || user.email || '')}`}
+                  className="btn btn--quiet btn--sm"
+                >
+                  Track
+                </Link>
+                {booking.paymentProofPublicId || booking.paymentProofUrl ? (
+                  <a
+                    href={absoluteApiUrl(`/bookings/${booking._id}/proof`)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn--quiet btn--sm"
+                  >
+                    <Icon name="file" size={14} /> Deposit receipt
+                  </a>
+                ) : null}
+                {cancellable && (
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => setCancelTarget(booking)}>
+                    Cancel booking
+                  </button>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
     );
   };
 
   return (
-    <div className="profile-page animate-fade-in">
-      {/* ── Header ── */}
-      <div className="profile-header">
-        <div className="profile-avatar"><FiUser /></div>
-        <div>
-          <h2>{user?.name}</h2>
-          <p style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
-            <FiMail size={13} /> {user?.email}
-          </p>
-          <p style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.88rem' }}>
-            <FiPhone size={13} /> {user?.phone}
-          </p>
+    <>
+      <header className="page-head">
+        <div className="shell page-head__inner">
+          <div>
+            <p className="eyebrow">Guest register · {ROLE_LABELS[user.role] || 'Guest'}</p>
+            <h1>Your page of the register.</h1>
+            <p className="lead page-head__lead">
+              {activeBookings.length
+                ? `${activeBookings.length} booking${activeBookings.length === 1 ? '' : 's'} currently held or pending.`
+                : 'No dates held at the moment. The house is open year-round.'}
+            </p>
+          </div>
+          <div className="page-head__aside">
+            <span className="mono">Signed in as</span>
+            <strong>{user.name}</strong>
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* ── Tabs ── */}
-      <div className="profile-tabs">
-        <button
-          className={`profile-tab ${tab === 'bookings' ? 'active' : ''}`}
-          onClick={() => setTab('bookings')}
-        >
-          <FiCalendar size={15} /> My Bookings
-          {bookings.length > 0 && <span className="tab-count">{bookings.length}</span>}
-        </button>
-        <button
-          className={`profile-tab ${tab === 'inquiries' ? 'active' : ''}`}
-          onClick={() => setTab('inquiries')}
-        >
-          <FiMessageSquare size={15} /> My Inquiries
-          {inquiries.length > 0 && <span className="tab-count">{inquiries.length}</span>}
-        </button>
-      </div>
+      <section className="section">
+        <div className="shell profile-layout">
+          <aside>
+            <div className="user-chip" style={{ marginBottom: '1.25rem' }}>
+              <span className="avatar" aria-hidden="true">
+                {initials(user.name)}
+              </span>
+              <span>
+                <span className="user-chip__name">{user.name}</span>
+                <span className="user-chip__role">{user.email}</span>
+              </span>
+            </div>
 
-      {/* ── Bookings Tab ── */}
-      {tab === 'bookings' && (
-        loadB ? (
-          <div className="spinner-overlay" style={{ minHeight: '30vh' }}><div className="spinner" /></div>
-        ) : bookings.length === 0 ? (
-          <div className="profile-empty-state">
-            <FiCalendar size={40} />
-            <h3>No Bookings Yet</h3>
-            <p>You haven't made any reservations. Browse our rooms and book your stay!</p>
-          </div>
-        ) : (
-          <div className="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Room</th>
-                  <th>Check-in</th>
-                  <th>Check-out</th>
-                  <th>Total</th>
-                  <th>Deposit</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bookings.map(b => (
-                  <tr key={b._id}>
-                    <td><strong>{b.room?.name || '—'}</strong></td>
-                    <td>{new Date(b.checkIn).toLocaleDateString()}</td>
-                    <td>{new Date(b.checkOut).toLocaleDateString()}</td>
-                    <td>PKR {b.totalPrice?.toLocaleString()}</td>
-                    <td style={{ color: 'var(--accent-pink)' }}>PKR {b.depositAmount?.toLocaleString()}</td>
-                    <td>
-                      <span className={`badge ${BOOKING_BADGE[b.status] || 'badge-info'}`}>{b.status}</span>
-                    </td>
-                    <td>
-                      {b.status === 'Pending Confirmation' && (
-                        <button className="btn btn-danger btn-sm" onClick={() => handleCancel(b._id)}>Cancel</button>
-                      )}
-                      {b.paymentProofUrl && (
-                        <a href={b.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm" style={{ marginLeft: '0.25rem' }}>
-                          Receipt
-                        </a>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )
-      )}
+            <nav className="profile-nav" aria-label="Account sections">
+              {TABS.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`profile-nav__link${tab === key ? ' is-active' : ''}`}
+                  aria-current={tab === key ? 'true' : undefined}
+                  onClick={() => setTab(key)}
+                >
+                  {label}
+                  {key === 'bookings' && <span className="profile-nav__count">{bookings.length}</span>}
+                  {key === 'inquiries' && <span className="profile-nav__count">{inquiries.length}</span>}
+                </button>
+              ))}
+            </nav>
 
-      {/* ── Inquiries Tab ── */}
-      {tab === 'inquiries' && (
-        loadI ? (
-          <div className="spinner-overlay" style={{ minHeight: '30vh' }}><div className="spinner" /></div>
-        ) : inquiries.length === 0 ? (
-          <div className="profile-empty-state">
-            <FiMessageSquare size={40} />
-            <h3>No Inquiries Found</h3>
-            <p>Inquiries submitted with your email address ({user?.email}) will appear here, along with our staff responses.</p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {inquiries.map(inq => (
-              <div
-                key={inq._id}
-                className="inquiry-card"
-                onClick={() => setSelectedInq(selectedInq?._id === inq._id ? null : inq)}
-              >
-                <div className="inquiry-card-header">
+            <button
+              type="button"
+              className="btn btn--quiet btn--block"
+              style={{ marginTop: '1rem' }}
+              onClick={async () => {
+                await logout();
+                navigate('/');
+              }}
+            >
+              <Icon name="logout" size={15} /> Sign out
+            </button>
+          </aside>
+
+          <div className="profile-main">
+            {tab === 'bookings' && (
+              <>
+                <div className="profile-head">
                   <div>
-                    <span style={{ fontWeight: 600, textTransform: 'capitalize', marginRight: '0.75rem' }}>{inq.serviceType} Inquiry</span>
-                    {ibadge(inq.status)}
-                    {inq.staffResponse && (
-                      <span className="badge badge-success" style={{ marginLeft: '0.5rem', fontSize: '0.75rem' }}>✓ Staff Replied</span>
-                    )}
+                    <h2>Bookings</h2>
+                    <p>Requests and confirmed dates, newest first.</p>
                   </div>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                    {new Date(inq.createdAt).toLocaleDateString()}
-                  </span>
+                  <Link to="/booking" className="btn btn--signal btn--sm">
+                    New request
+                  </Link>
                 </div>
+                {renderBookings()}
+              </>
+            )}
 
-                <p className="inquiry-card-message">{inq.message}</p>
-
-                {selectedInq?._id === inq._id && (
-                  <div className="inquiry-response-section">
-                    <div className="inquiry-original">
-                      <h4>Your Message</h4>
-                      <p>{inq.message}</p>
-                      {inq.eventDate && (
-                        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>
-                          Event Date: {new Date(inq.eventDate).toLocaleDateString()}
-                        </p>
-                      )}
-                    </div>
-
-                    {inq.staffResponse ? (
-                      <div className="inquiry-staff-reply">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                          <div style={{ width: 28, height: 28, background: 'var(--primary-600)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '0.75rem' }}>
-                            GH
-                          </div>
-                          <div>
-                            <strong style={{ fontSize: '0.9rem' }}>
-                              {inq.respondedBy?.name || 'Green Hilton Staff'}
-                            </strong>
-                            {inq.respondedBy?.role && (
-                              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginLeft: '0.4rem', textTransform: 'capitalize' }}>
-                                ({inq.respondedBy.role})
-                              </span>
-                            )}
-                            {inq.respondedAt && (
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                Replied {new Date(inq.respondedAt).toLocaleString()}
-                              </div>
-                            )}
-                          </div>
+            {tab === 'inquiries' && (
+              <>
+                <div className="profile-head">
+                  <div>
+                    <h2>Inquiries</h2>
+                    <p>Notes you have sent the desk, with their replies.</p>
+                  </div>
+                  <Link to="/contact" className="btn btn--signal btn--sm">
+                    Write to the desk
+                  </Link>
+                </div>
+                {loading ? (
+                  <LoadingBlock label="Reading your inquiries" />
+                ) : inquiries.length === 0 ? (
+                  <div className="empty">
+                    <span className="empty__mark">
+                      <Icon name="mail" />
+                    </span>
+                    <span className="empty__eyebrow">No inquiries</span>
+                    <h3 className="empty__title">The desk has not heard from you yet.</h3>
+                    <p>Questions about dates, menus or the road — send them through the contact page.</p>
+                  </div>
+                ) : (
+                  <div className="inquiry-list">
+                    {inquiries.map((inquiry) => (
+                      <article className="inquiry-card" key={inquiry._id}>
+                        <div className="inquiry-card__head">
+                          <span className="inquiry-card__type">
+                            {INQUIRY_TYPE_LABELS[inquiry.serviceType] || 'Inquiry'} ·{' '}
+                            {formatDate(inquiry.createdAt)}
+                          </span>
+                          <StatusBadge status={inquiry.status} />
                         </div>
-                        <p style={{ lineHeight: 1.75 }}>{inq.staffResponse}</p>
-                      </div>
-                    ) : (
-                      <div style={{ textAlign: 'center', padding: '1.25rem', background: 'var(--bg-inset)', borderRadius: 8, color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                        <FiClock style={{ marginBottom: '0.3rem' }} />
-                        <p>Our staff will respond to your inquiry shortly.</p>
-                      </div>
-                    )}
+                        <p>{inquiry.message}</p>
+                        {inquiry.staffResponse && (
+                          <div className="inquiry-card__answer">
+                            <strong>From the desk</strong>
+                            {inquiry.staffResponse}
+                          </div>
+                        )}
+                      </article>
+                    ))}
                   </div>
                 )}
-              </div>
-            ))}
+              </>
+            )}
+
+            {tab === 'details' && (
+              <>
+                <div className="profile-head">
+                  <div>
+                    <h2>Your details</h2>
+                    <p>The desk uses these for confirmations and arrival records.</p>
+                  </div>
+                </div>
+                <form className="form-section" onSubmit={saveDetails} noValidate>
+                  <div className="form-grid">
+                    <Field label="Full name" htmlFor="profile-name" error={detailErrors.name}>
+                      <input
+                        id="profile-name"
+                        className="field__control"
+                        value={details.name}
+                        onChange={(event) => setDetails((current) => ({ ...current, name: event.target.value }))}
+                        autoComplete="name"
+                      />
+                    </Field>
+                    <Field label="Email" htmlFor="profile-email" error={detailErrors.email}>
+                      <input
+                        id="profile-email"
+                        className="field__control"
+                        type="email"
+                        value={details.email}
+                        onChange={(event) => setDetails((current) => ({ ...current, email: event.target.value }))}
+                        autoComplete="email"
+                      />
+                    </Field>
+                    <Field label="Phone" htmlFor="profile-phone" error={detailErrors.phone} className="field--full">
+                      <input
+                        id="profile-phone"
+                        className="field__control"
+                        type="tel"
+                        value={details.phone}
+                        onChange={(event) => setDetails((current) => ({ ...current, phone: event.target.value }))}
+                        autoComplete="tel"
+                      />
+                    </Field>
+                  </div>
+                  <button type="submit" className="btn btn--pine" disabled={savingDetails} style={{ marginTop: '1.25rem' }}>
+                    {savingDetails ? 'Saving…' : 'Save details'}
+                  </button>
+                </form>
+              </>
+            )}
+
+            {tab === 'security' && (
+              <>
+                <div className="profile-head">
+                  <div>
+                    <h2>Password</h2>
+                    <p>Changing it signs you out everywhere. You will sign in again.</p>
+                  </div>
+                </div>
+                <form className="form-section" onSubmit={savePassword} noValidate>
+                  <div className="form-grid">
+                    <Field label="Current password" htmlFor="password-current" error={passwordErrors.currentPassword} className="field--full">
+                      <input
+                        id="password-current"
+                        className="field__control"
+                        type="password"
+                        value={passwords.currentPassword}
+                        onChange={(event) => setPasswords((current) => ({ ...current, currentPassword: event.target.value }))}
+                        autoComplete="current-password"
+                      />
+                    </Field>
+                    <Field
+                      label="New password"
+                      htmlFor="password-new"
+                      error={passwordErrors.newPassword}
+                      hint="At least 8 characters, with one letter and one number."
+                    >
+                      <input
+                        id="password-new"
+                        className="field__control"
+                        type="password"
+                        value={passwords.newPassword}
+                        onChange={(event) => setPasswords((current) => ({ ...current, newPassword: event.target.value }))}
+                        autoComplete="new-password"
+                      />
+                    </Field>
+                    <Field label="Repeat new password" htmlFor="password-confirm" error={passwordErrors.confirm}>
+                      <input
+                        id="password-confirm"
+                        className="field__control"
+                        type="password"
+                        value={passwords.confirm}
+                        onChange={(event) => setPasswords((current) => ({ ...current, confirm: event.target.value }))}
+                        autoComplete="new-password"
+                      />
+                    </Field>
+                  </div>
+                  <button type="submit" className="btn btn--pine" disabled={savingPassword} style={{ marginTop: '1.25rem' }}>
+                    {savingPassword ? 'Changing…' : 'Change password'}
+                  </button>
+                </form>
+              </>
+            )}
           </div>
-        )
-      )}
-    </div>
+        </div>
+      </section>
+
+      <Modal
+        open={Boolean(cancelTarget)}
+        onClose={() => {
+          setCancelTarget(null);
+          setCancelReason('');
+        }}
+        title="Cancel this booking?"
+        description={
+          cancelTarget
+            ? `${cancelTarget.code} · ${cancelTarget.room?.name || 'The house'} · ${formatDate(cancelTarget.checkIn)}`
+            : ''
+        }
+        footer={
+          <div className="cluster" style={{ justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="btn btn--quiet"
+              onClick={() => {
+                setCancelTarget(null);
+                setCancelReason('');
+              }}
+            >
+              Keep the booking
+            </button>
+            <button type="button" className="btn btn--signal" onClick={cancelBooking} disabled={cancelling}>
+              {cancelling ? 'Cancelling…' : 'Cancel the booking'}
+            </button>
+          </div>
+        }
+      >
+        <p className="ink-muted">
+          This releases the dates immediately. The desk will contact you about the deposit. If
+          this is a mistake, call before confirming.
+        </p>
+        <Field label="Reason" htmlFor="cancel-reason" optional>
+          <textarea
+            id="cancel-reason"
+            className="field__control"
+            value={cancelReason}
+            onChange={(event) => setCancelReason(event.target.value)}
+            placeholder="Plans changed, dates moved…"
+            maxLength={500}
+          />
+        </Field>
+      </Modal>
+    </>
   );
 }

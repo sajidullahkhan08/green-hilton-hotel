@@ -1,220 +1,274 @@
+/**
+ * Local development seed.
+ * Refuses to run against production unless FORCE_SEED=1 is explicitly set.
+ * Run: npm run seed
+ */
+const { assertValidEnv, env } = require('./config/env');
+const connectDB = require('./config/db');
 const mongoose = require('mongoose');
-const dotenv = require('dotenv');
+
 const User = require('./models/User');
 const Room = require('./models/Room');
+const Booking = require('./models/Booking');
+const Inquiry = require('./models/Inquiry');
+const Gallery = require('./models/Gallery');
+const HeroSlide = require('./models/HeroSlide');
 const MenuItem = require('./models/MenuItem');
 const StaticContent = require('./models/StaticContent');
-const Inquiry = require('./models/Inquiry');
+const { generateBookingCode } = require('./utils/bookingCode');
+const { buildQuote, toUtcDay } = require('./utils/pricing');
 
-dotenv.config();
-
-const seedData = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log('Connected to MongoDB for seeding...');
-
-    // Clear existing data
-    await User.deleteMany({});
-    await Room.deleteMany({});
-    await MenuItem.deleteMany({});
-    await StaticContent.deleteMany({});
-    await Inquiry.deleteMany({});
-
-    // ── Create Staff Accounts ─────────────────────────────────────────────
-    const owner = await User.create({
-      name: 'Sajiid Ullah Khan',
-      email: 'sajiidullahkhan0348@gmail.com',
-      phone: '03481093662',
-      password: 'owner123456',
-      role: 'owner',
-    });
-    console.log('✅ Owner created:', owner.email);
-
-    const manager = await User.create({
-      name: 'Hotel Manager',
-      email: 'manager@greenhilton.com',
-      phone: '03001234567',
-      password: 'manager123456',
-      role: 'manager',
-    });
-    console.log('✅ Manager created:', manager.email);
-
-    const receptionist = await User.create({
-      name: 'Front Desk',
-      email: 'reception@greenhilton.com',
-      phone: '03009876543',
-      password: 'reception123456',
-      role: 'receptionist',
-    });
-    console.log('✅ Receptionist created:', receptionist.email);
-
-    // ── Create Guest ──────────────────────────────────────────────────────
-    const guest = await User.create({
-      name: 'Test Guest',
-      email: 'guest@test.com',
-      phone: '03001112233',
-      password: 'guest123456',
-      role: 'guest',
-    });
-    console.log('✅ Guest created:', guest.email);
-
-    // ── Create Rooms ──────────────────────────────────────────────────────
-    const rooms = await Room.insertMany([
-      {
-        name: 'Deluxe Mountain View Room',
-        type: 'room',
-        description: 'Spacious room with panoramic views of Shangla mountains. Features a king-size bed, modern bathroom, and private balcony.',
-        price: 8000,
-        capacity: 2,
-        amenities: ['WiFi', 'TV', 'AC', 'Balcony', 'Room Service', 'Mountain View'],
-        images: [{ url: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=800', publicId: '' }],
-        roomNumber: '101',
-      },
-      {
-        name: 'Standard Double Room',
-        type: 'room',
-        description: 'Comfortable room with double bed, perfect for couples. Includes complimentary breakfast.',
-        price: 5000,
-        capacity: 2,
-        amenities: ['WiFi', 'TV', 'Breakfast', 'Hot Water'],
-        images: [{ url: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=800', publicId: '' }],
-        roomNumber: '102',
-      },
-      {
-        name: 'Family Suite',
-        type: 'room',
-        description: 'Large family suite with separate living area, two bedrooms, and stunning valley views.',
-        price: 15000,
-        capacity: 6,
-        amenities: ['WiFi', 'TV', 'AC', 'Kitchen', 'Living Room', 'Mountain View', 'Room Service'],
-        images: [{ url: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800', publicId: '' }],
-        roomNumber: '201',
-      },
-      {
-        name: 'Economy Single Room',
-        type: 'room',
-        description: 'Clean and cozy single room ideal for solo travelers exploring Shangla.',
-        price: 3000,
-        capacity: 1,
-        amenities: ['WiFi', 'Hot Water', 'Breakfast'],
-        images: [{ url: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800', publicId: '' }],
-        roomNumber: '103',
-      },
-    ]);
-    console.log(`✅ ${rooms.length} rooms created`);
-
-    // ── Create Hall ───────────────────────────────────────────────────────
-    await Room.create({
-      name: 'Green Hilton Grand Wedding Hall',
-      type: 'hall',
-      description: 'An exquisite wedding hall nestled in the mountains of Shangla Top. Features a grand stage, professional lighting, premium sound system, and can accommodate up to 500 guests with catering facilities.',
-      price: 150000,
-      capacity: 500,
-      amenities: ['Grand Stage', 'Sound System', 'Professional Lighting', 'Catering Kitchen', 'Parking for 100 cars', 'Bridal Suite', 'Photography Area', 'Garden Entrance'],
-      images: [{ url: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800', publicId: '' }],
-    });
-    console.log('✅ Wedding hall created');
-
-    // ── Create Menu Items ─────────────────────────────────────────────────
-    const menuItems = await MenuItem.insertMany([
-      { name: 'Chicken Karahi',      description: 'Traditional Peshawari karahi with fresh spices',    price: 1200, category: 'main-course' },
-      { name: 'Mutton Biryani',      description: 'Aromatic basmati rice with tender mutton',           price: 800,  category: 'rice' },
-      { name: 'Seekh Kebab',         description: 'Minced meat kebabs grilled on charcoal',             price: 600,  category: 'bbq' },
-      { name: 'Chicken Tikka',       description: 'Marinated chicken pieces grilled to perfection',     price: 700,  category: 'bbq' },
-      { name: 'Chapli Kebab',        description: 'Famous Peshawari chapli kebabs',                     price: 500,  category: 'appetizers' },
-      { name: 'Dal Makhani',         description: 'Creamy black lentils slow-cooked overnight',         price: 400,  category: 'main-course' },
-      { name: 'Naan',                description: 'Fresh tandoori naan bread',                          price: 50,   category: 'main-course' },
-      { name: 'Green Tea (Kahwa)',   description: 'Traditional Pashtun green tea with cardamom',        price: 150,  category: 'beverages' },
-      { name: 'Mango Lassi',         description: 'Fresh mango yogurt drink',                           price: 200,  category: 'beverages' },
-      { name: 'Kheer',               description: 'Traditional rice pudding with cardamom & nuts',      price: 250,  category: 'desserts' },
-      { name: 'Gulab Jamun',         description: 'Sweet milk dumplings in rose syrup',                 price: 200,  category: 'desserts' },
-      { name: 'Pulao',               description: 'Fragrant Afghani-style rice with meat',              price: 700,  category: 'rice' },
-    ]);
-    console.log(`✅ ${menuItems.length} menu items created`);
-
-    // ── Create Static Content ─────────────────────────────────────────────
-    await StaticContent.create({
-      page: 'about',
-      content: {
-        title: 'About Green Hilton Hotel',
-        body: 'Nestled in the breathtaking mountains of Shangla Top, KPK, Pakistan, Green Hilton Hotel offers a serene escape from the hustle and bustle of city life. Surrounded by lush green forests, crystal-clear streams, and panoramic mountain vistas, our hotel is the perfect destination for travelers seeking peace, adventure, and traditional Pashtun hospitality.\n\nEstablished with a vision to bring world-class hospitality to the beautiful Shangla region, we take pride in offering exceptional service while preserving the natural beauty that surrounds us.',
-        mission: 'To provide world-class hospitality experiences that celebrate the natural beauty of Shangla while honoring our Pashtun traditions of warmth and generosity.',
-        features: [
-          'Luxurious rooms with panoramic mountain views',
-          'Authentic Pashtun & Pakistani cuisine',
-          'Grand wedding & event hall',
-          'Guided mountain treks & nature walks',
-          '24/7 room service & concierge',
-          'Free WiFi throughout the property',
-          'Scenic garden & outdoor dining',
-        ],
-      },
-    });
-
-    await StaticContent.create({
-      page: 'contact',
-      content: {
-        address: 'Green Hilton Hotel, Main Road, Shangla Top, District Shangla, KPK, Pakistan',
-        phone: '03481093662',
-        email: 'sajiidullahkhan0348@gmail.com',
-        hours: 'Open 24 Hours, 7 Days a Week',
-        mapNote: 'Located at the peak of Shangla Top, accessible via Alpuri-Shangla Road',
-      },
-    });
-    console.log('✅ Static content created');
-
-    // ── Create Sample Inquiries with Staff Responses ───────────────────────
-    await Inquiry.insertMany([
-      {
-        name: 'Ali Hassan',
-        email: 'guest@test.com',
-        phone: '03001112233',
-        serviceType: 'hall',
-        message: 'I would like to inquire about booking the wedding hall for 400 guests on 15th September. What are your packages and availability?',
-        eventDate: new Date('2026-09-15'),
-        guestCount: 400,
-        status: 'resolved',
-        staffResponse: 'Thank you for your interest in our Grand Wedding Hall! We do have availability on September 15th. Our hall can comfortably seat 400 guests and the booking fee is PKR 150,000 which includes stage setup, sound system, and basic lighting. Our catering team can also arrange a full meal package starting from PKR 1,200 per head. Please contact us on 03481093662 to finalize the booking.',
-        respondedAt: new Date(),
-        respondedBy: manager._id,
-        staffNotes: 'Guest is serious. Offered meal package as upsell.',
-      },
-      {
-        name: 'Sara Khan',
-        email: 'guest@test.com',
-        phone: '03001112233',
-        serviceType: 'restaurant',
-        message: 'Do you offer group dining packages for 30-40 people? We are planning a corporate lunch.',
-        guestCount: 35,
-        status: 'in-progress',
-        staffResponse: 'Hello Sara! Yes, we offer group dining packages. We can arrange a set menu for 35 people at PKR 800 per head (Karahi, Biryani, Naan, and dessert). Please let us know your preferred date and we will confirm the reservation.',
-        respondedAt: new Date(),
-        respondedBy: receptionist._id,
-      },
-      {
-        name: 'Tariq Mehmood',
-        email: 'tariq@example.com',
-        phone: '03331234567',
-        serviceType: 'general',
-        message: 'What outdoor activities do you offer? I am planning a 3-day trip with my family.',
-        status: 'new',
-      },
-    ]);
-    console.log('✅ Sample inquiries created');
-
-    console.log('\n🎉 Database seeded successfully!');
-    console.log('\n--- Staff Login (use /admin/login) ---');
-    console.log('Owner:        sajiidullahkhan0348@gmail.com / owner123456');
-    console.log('Manager:      manager@greenhilton.com / manager123456');
-    console.log('Receptionist: reception@greenhilton.com / reception123456');
-    console.log('\n--- Guest Login (use /login) ---');
-    console.log('Guest:        guest@test.com / guest123456');
-
-    process.exit(0);
-  } catch (error) {
-    console.error('Seed error:', error);
-    process.exit(1);
-  }
+const DEMO_PASSWORDS = {
+  owner: process.env.SEED_OWNER_PASSWORD || 'OwnerDemo!2026',
+  manager: process.env.SEED_MANAGER_PASSWORD || 'ManagerDemo!2026',
+  receptionist: process.env.SEED_STAFF_PASSWORD || 'FrontDeskDemo!2026',
+  guest: process.env.SEED_GUEST_PASSWORD || 'GuestDemo!2026',
 };
 
-seedData();
+const daysFromNow = (days) => {
+  const date = toUtcDay(new Date());
+  date.setUTCDate(date.getUTCDate() + days);
+  return date;
+};
+
+const rooms = [
+  {
+    name: 'Pine Ridge Double',
+    type: 'room',
+    roomNumber: '101',
+    description:
+      'A quiet double room on the pine side of the house, with a deep window seat, wool blankets and a view through deodar branches toward the ridge. Breakfast is included.',
+    price: 14500,
+    capacity: 2,
+    amenities: ['Mountain view', 'Breakfast included', 'Hot water', 'Heating', 'Free parking'],
+    images: [],
+  },
+  {
+    name: 'Valley View Family Suite',
+    type: 'room',
+    roomNumber: '204',
+    description:
+      'Two connected rooms facing the Swat valley, with a sitting alcove, a wood stove for the cold months and space for a family of four. Tea is served on arrival.',
+    price: 26500,
+    capacity: 4,
+    amenities: ['Valley view', 'Two rooms', 'Wood stove', 'Breakfast included', 'Heating', 'Room service'],
+    images: [],
+  },
+  {
+    name: 'Cedar Balcony Room',
+    type: 'room',
+    roomNumber: '305',
+    description:
+      'A corner room with a private balcony above the garden. Morning light on three sides, a writing desk, and the sound of the stream below the terrace.',
+    price: 18500,
+    capacity: 3,
+    amenities: ['Private balcony', 'Garden view', 'Breakfast included', 'Heating', 'Hot water'],
+    images: [],
+  },
+  {
+    name: 'Summit Studio',
+    type: 'room',
+    roomNumber: '401',
+    description:
+      'The smallest room and the highest one. Built for two travellers who want a base for the trails: a firm bed, a drying rack for boots, and the best sunrise in the building.',
+    price: 11500,
+    capacity: 2,
+    amenities: ['Sunrise view', 'Trail access', 'Heating', 'Hot water', 'Free parking'],
+    images: [],
+  },
+];
+
+const menu = [
+  { name: 'Kabuli Pulao', category: 'rice', price: 1450, description: 'Lamb, caramelised carrot, raisin, long-grain rice.', isSignature: true },
+  { name: 'Chapli Kebab', category: 'bbq', price: 950, description: 'Peshawari-style minced beef kebab, tomato, coriander.', isSignature: true },
+  { name: 'Namkeen Roast', category: 'bbq', price: 1850, description: 'Slow-roasted lamb leg with rock salt and black pepper.' },
+  { name: 'Charsi Tikka', category: 'bbq', price: 1250, description: 'Chicken tikka finished over charcoal.' },
+  { name: 'Shinwari Karahi', category: 'main-course', price: 2200, description: 'Tomato-forward lamb karahi, green chilli, ginger.', isSignature: true },
+  { name: 'Palak Paneer', category: 'main-course', price: 850, description: 'Spinach with house paneer and garlic.' },
+  { name: 'Daal Maash', category: 'main-course', price: 650, description: 'Slow-cooked white lentils, cumin, fried onion.' },
+  { name: 'Chapli Burger', category: 'main-course', price: 1100, description: 'House kebab, naan bun, mint chutney, pickled onion.' },
+  { name: 'Mash Dal Soup', category: 'appetizers', price: 480, description: 'Lentil soup with lemon and black pepper.' },
+  { name: 'Pakora Basket', category: 'appetizers', price: 550, description: 'Seasonal vegetable fritters with tamarind chutney.' },
+  { name: 'Kheer', category: 'desserts', price: 450, description: 'Rice pudding, cardamom, pistachio.' },
+  { name: 'Qahwa', category: 'beverages', price: 250, description: 'Green tea with cardamom and saffron.', isSignature: true },
+  { name: 'Peshawari Kahwa', category: 'beverages', price: 300, description: 'Black tea, green cardamom, almonds.' },
+  { name: 'Fresh Lime', category: 'beverages', price: 220, description: 'Lime, soda, mint.' },
+];
+
+const aboutContent = {
+  eyebrow: 'The property',
+  title: 'A mountain house at Shangla Top',
+  paragraphs: [
+    'Green Hilton Hotel sits where the Karakoram foothills soften into pine forest — six thousand five hundred feet above the sea, with the Swat valley falling away below.',
+    'The building was raised by local masons in dressed stone. Rooms face the ridgeline; the wedding hall opens to the same view. Breakfast is served when the light arrives.',
+  ],
+  principles: [
+    { title: 'Quiet', body: 'No piped music in the corridors. No screens in the dining room. The mountain is the programme.' },
+    { title: 'Local', body: 'Produce from Shangla farms, staff from Shangla families, cedar and stone from the surrounding slopes.' },
+    { title: 'Honest', body: 'One rate card, deposits verified by hand, and no surprise charges at check-out.' },
+  ],
+};
+
+const contactContent = {
+  address: 'Shangla Top, Shangla, Khyber Pakhtunkhwa, Pakistan',
+  phone: '03481093662',
+  email: 'reservations@greenhilton.pk',
+  hours: 'Reception open 24 hours',
+  coordinates: { latitude: 34.7685, longitude: 72.8381, elevation: '6,500 ft' },
+};
+
+const wipe = async () => {
+  await Promise.all([
+    Booking.deleteMany({}),
+    Inquiry.deleteMany({}),
+    Gallery.deleteMany({}),
+    HeroSlide.deleteMany({}),
+    MenuItem.deleteMany({}),
+    Room.deleteMany({}),
+    StaticContent.deleteMany({}),
+    User.deleteMany({}),
+  ]);
+};
+
+const seedDatabase = async () => {
+  console.log('Clearing demo collections…');
+  await wipe();
+
+  const [owner, manager, receptionist, guest] = await User.create([
+    { name: 'Owner', email: 'owner@greenhilton.pk', phone: '03001234567', password: DEMO_PASSWORDS.owner, role: 'owner' },
+    { name: 'Hotel Manager', email: 'manager@greenhilton.pk', phone: '03001234568', password: DEMO_PASSWORDS.manager, role: 'manager' },
+    { name: 'Front Desk', email: 'reception@greenhilton.pk', phone: '03001234569', password: DEMO_PASSWORDS.receptionist, role: 'receptionist' },
+    { name: 'Demo Guest', email: 'guest@greenhilton.pk', phone: '03001234570', password: DEMO_PASSWORDS.guest, role: 'guest' },
+  ]);
+
+  const createdRooms = await Room.create(rooms);
+  const hall = await Room.create({
+    name: 'The Ridge Hall',
+    type: 'hall',
+    description:
+      'A long stone hall with a north-facing glass wall onto the ridge. Seats five hundred for dinner, or three hundred around a dance floor. Sound, lighting and a catering kitchen are part of the room.',
+    price: 185000,
+    capacity: 500,
+    amenities: ['Ridge view', 'Stage', 'Sound system', 'Lighting rig', 'Catering kitchen', 'Parking for 80 cars'],
+    isAvailable: true,
+    images: [],
+  });
+
+  await MenuItem.create(menu.map((item, index) => ({ ...item, order: index })));
+
+  await StaticContent.create([
+    { page: 'about', content: aboutContent, updatedBy: owner._id },
+    { page: 'contact', content: contactContent, updatedBy: owner._id },
+  ]);
+
+  await Inquiry.create([
+    {
+      user: guest._id,
+      name: 'Demo Guest',
+      email: 'guest@greenhilton.pk',
+      phone: '03001234570',
+      serviceType: 'hall',
+      message: 'We are planning a mehndi for around 250 guests in late spring. Could you share hall availability and catering options?',
+      eventDate: daysFromNow(75),
+      guestCount: 250,
+      status: 'new',
+    },
+    {
+      name: 'Ayesha Rahman',
+      email: 'ayesha@example.com',
+      phone: '03339876543',
+      serviceType: 'restaurant',
+      message: 'Do you serve breakfast to non-residents on weekends? We are a group of six passing through Shangla.',
+      status: 'in-progress',
+      staffNotes: 'Call back Thursday.',
+    },
+    {
+      name: 'Bilal Khan',
+      email: 'bilal@example.com',
+      phone: '03451112233',
+      serviceType: 'general',
+      message: 'What is the road condition from Besham in December? We are travelling with children.',
+      status: 'resolved',
+      staffResponse: 'The road is metalled and cleared daily in winter. Snow chains are only needed after heavy snowfall. We can arrange a driver from Besham.',
+      respondedAt: new Date(),
+      respondedBy: manager._id,
+    },
+  ]);
+
+  const firstRoom = createdRooms[0];
+  const checkIn = daysFromNow(12);
+  const checkOut = daysFromNow(14);
+  const quote = buildQuote({ serviceType: 'room', price: firstRoom.price, checkIn, checkOut });
+
+  await Booking.create({
+    code: generateBookingCode(),
+    user: guest._id,
+    room: firstRoom._id,
+    serviceType: 'room',
+    checkIn,
+    checkOut,
+    guests: 2,
+    guestName: guest.name,
+    guestEmail: guest.email,
+    guestPhone: guest.phone,
+    status: 'Confirmed',
+    confirmedAt: new Date(),
+    ...quote,
+  });
+
+  const secondRoom = createdRooms[1];
+  const pendingIn = daysFromNow(30);
+  const pendingOut = daysFromNow(33);
+  await Booking.create({
+    code: generateBookingCode(),
+    room: secondRoom._id,
+    serviceType: 'room',
+    checkIn: pendingIn,
+    checkOut: pendingOut,
+    guests: 3,
+    guestName: 'Hamza Ali',
+    guestEmail: 'hamza@example.com',
+    guestPhone: '03007778889',
+    status: 'Pending Confirmation',
+    ...buildQuote({ serviceType: 'room', price: secondRoom.price, checkIn: pendingIn, checkOut: pendingOut }),
+  });
+
+  console.log(`${createdRooms.length} rooms, 1 hall (${hall.name}), ${menu.length} menu items, 3 inquiries, 2 bookings.`);
+
+  return { rooms: createdRooms.length, menu: menu.length, ownerId: owner._id };
+};
+
+const run = async () => {
+  assertValidEnv();
+
+  if (env.isProduction && process.env.FORCE_SEED !== '1') {
+    throw new Error('Refusing to seed a production database. Set FORCE_SEED=1 only if you mean it.');
+  }
+
+  await connectDB(env.mongoUri);
+  await seedDatabase();
+
+  console.log('\nSeed complete.');
+  console.log('──────────────────────────────────────────');
+  console.log('Local demo accounts (change before deploying):');
+  console.log(`  Owner        owner@greenhilton.pk        ${DEMO_PASSWORDS.owner}`);
+  console.log(`  Manager      manager@greenhilton.pk      ${DEMO_PASSWORDS.manager}`);
+  console.log(`  Reception    reception@greenhilton.pk    ${DEMO_PASSWORDS.receptionist}`);
+  console.log(`  Guest        guest@greenhilton.pk        ${DEMO_PASSWORDS.guest}`);
+  console.log('──────────────────────────────────────────');
+};
+
+module.exports = { seedDatabase, DEMO_PASSWORDS };
+
+if (require.main === module) {
+  run()
+    .then(async () => {
+      await mongoose.disconnect();
+      process.exit(0);
+    })
+    .catch(async (error) => {
+      console.error('Seed failed:', error.message);
+      await mongoose.disconnect().catch(() => {});
+      process.exit(1);
+    });
+}

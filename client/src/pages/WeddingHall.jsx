@@ -1,138 +1,247 @@
-import { useState, useEffect } from 'react';
-import { FiUsers, FiCheck } from 'react-icons/fi';
-import API from '../api';
-import toast from 'react-hot-toast';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import API, { getErrorMessage } from '../api';
+import usePageTitle from '../hooks/usePageTitle';
+import EmptyState from '../components/ui/EmptyState';
+import Icon from '../components/ui/Icon';
+import Lightbox from '../components/ui/Lightbox';
+import PageLoader from '../components/ui/Loader';
+import Reveal from '../components/ui/Reveal';
+import Plaque from '../components/ui/Plaque';
+import { formatMoney } from '../utils/format';
+
+const STEPS = [
+  {
+    title: 'Choose your date',
+    body: 'One event per day. The hall is yours from morning tea to the last guest.',
+  },
+  {
+    title: 'Send the request',
+    body: 'Tell us the date and the guest count. We hold the date for 48 hours while the deposit is arranged.',
+  },
+  {
+    title: 'Verify the deposit',
+    body: 'Upload the deposit receipt with your request. A person at the desk checks it and confirms by email.',
+  },
+];
 
 export default function WeddingHall() {
+  usePageTitle('The Ridge Hall');
   const [hall, setHall] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', cnic: '', message: '', eventDate: '', guestCount: '' });
+  const [error, setError] = useState('');
+  const [activeImage, setActiveImage] = useState(0);
+  const [lightbox, setLightbox] = useState(false);
 
   useEffect(() => {
-    const fetchHall = async () => {
-      try {
-        const { data } = await API.get('/hall');
-        setHall(data.data);
-      } catch (err) { console.error(err); }
-      setLoading(false);
+    let cancelled = false;
+
+    API.get('/hall')
+      .then(({ data }) => {
+        if (!cancelled) setHall(data.data);
+      })
+      .catch((requestError) => {
+        if (!cancelled) setError(getErrorMessage(requestError, 'The hall details could not be loaded.'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
     };
-    fetchHall();
   }, []);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      await API.post('/inquiries', { ...form, serviceType: 'hall' });
-      toast.success('Event inquiry submitted! We will contact you soon.');
-      setShowForm(false);
-      setForm({ name: '', email: '', phone: '', cnic: '', message: '', eventDate: '', guestCount: '' });
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to submit');
-    }
-  };
+  if (loading) return <PageLoader label="Opening the hall" />;
 
-  if (loading) return <div className="spinner-overlay" style={{ minHeight: '60vh' }}><div className="spinner" /></div>;
+  const images = hall?.images || [];
 
   return (
-    <div>
-      <div className="page-header">
-        <h1>Wedding & Event Hall</h1>
-        <p>Host your dream celebration in the mountains</p>
-      </div>
-
-      <div className="container section">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3rem', alignItems: 'start' }}>
+    <>
+      <header className="page-head">
+        <div className="shell page-head__inner">
           <div>
-            <img
-              src={hall?.images?.[0]?.url || 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800'}
-              alt={hall?.name}
-              style={{ width: '100%', borderRadius: 'var(--radius-lg)', marginBottom: '1rem' }}
-            />
-            {hall?.images?.length > 1 && (
-              <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto' }}>
-                {hall.images.slice(1).map((img, i) => (
-                  <img key={i} src={img.url} alt="" style={{ width: 120, height: 80, objectFit: 'cover', borderRadius: 'var(--radius-md)' }} />
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <h2 style={{ marginBottom: '1rem' }}>{hall?.name || 'Grand Wedding Hall'}</h2>
-            <p style={{ color: 'var(--text-secondary)', lineHeight: 1.8, marginBottom: '1.5rem' }}>
-              {hall?.description}
+            <p className="eyebrow">The Ridge Hall · one event a day</p>
+            <h1>One long table, one date, one family at a time.</h1>
+            <p className="lead page-head__lead">
+              A stone hall with a view down the Swat valley. Weddings, walimas, aqeeqas and
+              family dinners — lit by the window wall until the evening turns blue.
             </p>
-
-            <div style={{ display: 'flex', gap: '2rem', marginBottom: '1.5rem' }}>
-              <div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--primary-600)' }}>{hall?.capacity || 500}</div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Max Guests</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--primary-600)' }}>PKR {(hall?.price || 150000).toLocaleString()}</div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Starting Price</div>
-              </div>
-            </div>
-
-            <h3 style={{ marginBottom: '1rem' }}>Amenities & Features</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '2rem' }}>
-              {hall?.amenities?.map((a, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--gray-600)' }}>
-                  <FiCheck style={{ color: 'var(--primary-500)' }} /> {a}
-                </div>
-              ))}
-            </div>
-
-            <button className="btn btn-primary btn-lg" onClick={() => setShowForm(!showForm)}>
-              {showForm ? 'Close Form' : 'Inquire About Booking'}
-            </button>
+          </div>
+          <div className="page-head__aside">
+            <span className="mono">Seats up to</span>
+            <strong>{hall?.capacity || 500} guests</strong>
           </div>
         </div>
+      </header>
 
-        {showForm && (
-          <div style={{ maxWidth: 600, margin: '3rem auto 0' }}>
-            <div className="card" style={{ padding: '2rem' }}>
-              <h3 style={{ marginBottom: '1.5rem' }}>Event Inquiry Form</h3>
-              <form onSubmit={handleSubmit}>
-                <div className="form-group">
-                  <label>Full Name *</label>
-                  <input className="form-control" required value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label>Email *</label>
-                    <input type="email" className="form-control" required value={form.email} onChange={e => setForm({...form, email: e.target.value})} />
+      {error || !hall ? (
+        <section className="section">
+          <div className="shell">
+            <EmptyState
+              eyebrow="Hall"
+              title="The hall details are being updated."
+              action={
+                <Link to="/contact?type=hall" className="btn btn--pine">
+                  Ask the desk
+                </Link>
+              }
+            >
+              {error || 'Call the front desk and we will talk you through the dates that are open.'}
+            </EmptyState>
+          </div>
+        </section>
+      ) : (
+        <section className="detail">
+          <div className="shell">
+            <div className="detail__grid">
+              <div>
+                {images.length ? (
+                  <div className="gallery">
+                    <div className="gallery__main">
+                      <img src={images[activeImage]?.url} alt={images[activeImage]?.alt || hall.name} loading="eager" />
+                      <button
+                        type="button"
+                        className="gallery__main-button"
+                        onClick={() => setLightbox(true)}
+                        aria-label="Open photo viewer"
+                      />
+                      <span className="gallery__count">
+                        Plate {String(activeImage + 1).padStart(2, '0')} / {String(images.length).padStart(2, '0')}
+                      </span>
+                    </div>
+                    {images.length > 1 && (
+                      <div className="gallery__thumbs">
+                        {images.map((image, index) => (
+                          <button
+                            type="button"
+                            key={image.url}
+                            className="gallery__thumb"
+                            aria-current={index === activeImage}
+                            aria-label={`Show photo ${index + 1}`}
+                            onClick={() => setActiveImage(index)}
+                          >
+                            <img src={image.url} alt={image.alt || `${hall.name} photo ${index + 1}`} loading="lazy" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="form-group">
-                    <label>Phone *</label>
-                    <input className="form-control" required value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} />
+                ) : (
+                  <div className="imageplate imageplate--wide">
+                    <div className="imageplate__fallback" aria-hidden="true">
+                      <Icon name="hall" size={64} />
+                    </div>
+                    <span className="imageplate__caption">The Ridge Hall</span>
+                  </div>
+                )}
+
+                <div className="detail-facts">
+                  <div>
+                    <span className="detail-fact__label">Capacity</span>
+                    <span className="detail-fact__value num">{hall.capacity}</span>
+                  </div>
+                  <div>
+                    <span className="detail-fact__label">Rate</span>
+                    <span className="detail-fact__value num">{formatMoney(hall.price)}</span>
+                  </div>
+                  <div>
+                    <span className="detail-fact__label">Hire</span>
+                    <span className="detail-fact__value">Per event day</span>
+                  </div>
+                  <div>
+                    <span className="detail-fact__label">Status</span>
+                    <span className="detail-fact__value">{hall.isAvailable ? 'Taking dates' : 'Closed'}</span>
                   </div>
                 </div>
-                <div className="form-group">
-                  <label>CNIC (13 digits)</label>
-                  <input className="form-control" value={form.cnic} onChange={e => setForm({...form, cnic: e.target.value.replace(/\D/g, '').slice(0, 13)})} placeholder="1234567890123" maxLength={13} />
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label>Event Date *</label>
-                    <input type="date" className="form-control" required value={form.eventDate} onChange={e => setForm({...form, eventDate: e.target.value})} />
-                  </div>
-                  <div className="form-group">
-                    <label>Expected Guests *</label>
-                    <input type="number" className="form-control" required min="1" value={form.guestCount} onChange={e => setForm({...form, guestCount: e.target.value})} />
+
+                <div className="detail-section">
+                  <h2>The room</h2>
+                  <div className="prose">
+                    <p>{hall.description}</p>
                   </div>
                 </div>
-                <div className="form-group">
-                  <label>Event Details & Special Requirements *</label>
-                  <textarea className="form-control" required value={form.message} onChange={e => setForm({...form, message: e.target.value})} placeholder="Type of event, decoration preferences, catering needs..." />
+
+                {!!hall.amenities?.length && (
+                  <div className="detail-section">
+                    <h2>Included with the hall</h2>
+                    <ul className="amenity-grid">
+                      {hall.amenities.map((amenity) => (
+                        <li className="amenity" key={amenity}>
+                          {amenity}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <Reveal className="detail-section">
+                  <h2>How a date is held</h2>
+                  <div className="menu-columns">
+                    {STEPS.map((step, index) => (
+                      <div className="dish" key={step.title}>
+                        <span className="dish__name">
+                          <span className="num ink-muted">{String(index + 1).padStart(2, '0')}</span>
+                          {step.title}
+                        </span>
+                        <span className="dish__desc">{step.body}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Reveal>
+              </div>
+
+              <aside className="detail-aside" aria-label="Reserve the hall">
+                <div className="booking-panel">
+                  <div className="booking-panel__head">
+                    <span className="booking-panel__price">
+                      {formatMoney(hall.price)}
+                      <br />
+                      <span>per event day</span>
+                    </span>
+                    <span className="plaque plaque--signal">25% deposit</span>
+                  </div>
+                  <p className="ink-muted" style={{ fontSize: '0.9rem', marginTop: '1rem' }}>
+                    Menus and décor are arranged with the kitchen after the date is held. The hall
+                    fee covers the room, tables, chairs and lighting.
+                  </p>
+                  <Link to="/booking?type=hall" className="btn btn--signal btn--block" style={{ marginTop: '1.1rem' }}>
+                    Reserve a date <Icon name="arrowRight" />
+                  </Link>
+                  <Link to="/contact?type=hall" className="btn btn--ghost btn--block" style={{ marginTop: '0.6rem' }}>
+                    Ask about menus
+                  </Link>
+                  <p className="booking-panel__fine">
+                    For events above 50 guests, send an inquiry first. The kitchen and the desk
+                    plan larger functions together.
+                  </p>
                 </div>
-                <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Submit Event Inquiry</button>
-              </form>
+
+                <div className="notice" style={{ marginTop: '0.9rem' }}>
+                  <Icon name="phone" />
+                  <span>
+                    Weddings are planned by phone:{' '}
+                    <a className="text-link" href="tel:03481093662">
+                      0348 109 3662
+                    </a>
+                    .
+                  </span>
+                </div>
+                <Plaque />
+              </aside>
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        </section>
+      )}
+
+      {lightbox && images.length > 0 && (
+        <Lightbox
+          images={images.map((image) => ({ url: image.url, alt: image.alt, caption: image.alt || hall.name }))}
+          index={activeImage}
+          onIndexChange={setActiveImage}
+          onClose={() => setLightbox(false)}
+        />
+      )}
+    </>
   );
 }

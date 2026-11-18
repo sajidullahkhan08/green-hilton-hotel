@@ -1,45 +1,60 @@
-const express = require('express');
-const dotenv = require('dotenv');
-const cors = require('cors');
-const cookieParser = require('cookie-parser');
-const connectDB = require('./config/db');
+const { env, assertValidEnv } = require('./config/env');
 
-// Load env vars
-dotenv.config();
+let server;
+let shuttingDown = false;
 
-// Connect to database
-connectDB();
+const shutdown = async (reason) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n[shutdown] ${reason}`);
 
-const app = express();
+  const forceTimer = setTimeout(() => {
+    console.error('[shutdown] forced exit after timeout');
+    process.exit(1);
+  }, 10000);
+  forceTimer.unref();
 
-// Body parser
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+  try {
+    if (server) {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    await require('mongoose').disconnect();
+    clearTimeout(forceTimer);
+    process.exit(0);
+  } catch (error) {
+    console.error('[shutdown] error', error);
+    process.exit(1);
+  }
+};
 
-// Cookie parser
-app.use(cookieParser());
+const start = async () => {
+  assertValidEnv();
 
-// Enable CORS
-app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
-  credentials: true,
-}));
+  const app = require('./app');
+  const connectDB = require('./config/db');
 
-// Mount routes
-app.use('/api/auth', require('./routes/authRoutes'));
-app.use('/api', require('./routes/publicRoutes'));
-app.use('/api/admin', require('./routes/adminRoutes'));
+  await connectDB(env.mongoUri);
 
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Green Hilton Hotel API is running' });
+  if (!env.cloudinaryEnabled) {
+    console.warn('[config] Cloudinary is not configured — image uploads will be unavailable.');
+  }
+  if (!env.emailEnabled) {
+    console.warn('[config] SMTP is not configured — confirmation emails will be logged instead of sent.');
+  }
+
+  server = app.listen(env.port, () => {
+    console.log(`Green Hilton API listening on port ${env.port} (${env.nodeEnv})`);
+  });
+};
+
+process.on('SIGINT', () => shutdown('SIGINT received'));
+process.on('SIGTERM', () => shutdown('SIGTERM received'));
+process.on('unhandledRejection', (reason) => {
+  console.error('[fatal] unhandled promise rejection', reason);
+  shutdown('unhandled rejection');
 });
 
-// Error handler
-app.use(require('./middleware/errorHandler'));
-
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+start().catch((error) => {
+  console.error('[fatal] failed to start server:', error.message);
+  process.exit(1);
 });

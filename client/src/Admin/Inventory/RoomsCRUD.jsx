@@ -1,286 +1,395 @@
-import { useState, useEffect, useRef } from 'react';
-import { FiPlus, FiEdit2, FiTrash2, FiUpload, FiX, FiImage } from 'react-icons/fi';
-import API from '../../api';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import API, { getErrorMessage, getFieldErrors } from '../../api';
+import usePageTitle from '../../hooks/usePageTitle';
+import { formatMoney, titleCase } from '../../utils/format';
+import { useAuth } from '../../context/auth';
+import EmptyState from '../../components/ui/EmptyState';
+import Field from '../../components/ui/Field';
+import Icon from '../../components/ui/Icon';
+import ImagePlate from '../../components/ui/ImagePlate';
+import { LoadingBlock } from '../../components/ui/Loader';
+import Modal from '../../components/ui/Modal';
 
-const EMPTY_FORM = { name: '', description: '', price: '', capacity: '', amenities: '', roomNumber: '' };
+const EMPTY = {
+  name: '',
+  roomNumber: '',
+  price: '',
+  capacity: '2',
+  description: '',
+  amenities: '',
+  isAvailable: true,
+};
+
+const fromRoom = (room) => ({
+  name: room.name || '',
+  roomNumber: room.roomNumber || '',
+  price: room.price ?? '',
+  capacity: room.capacity ?? 2,
+  description: room.description || '',
+  amenities: (room.amenities || []).join(', '),
+  isAvailable: room.isAvailable !== false,
+});
 
 export default function RoomsCRUD() {
-  const [rooms, setRooms]         = useState([]);
-  const [loading, setLoading]     = useState(true);
-  const [showForm, setShowForm]   = useState(false);
-  const [editing, setEditing]     = useState(null);
-  const [form, setForm]           = useState(EMPTY_FORM);
-  const [newFiles, setNewFiles]   = useState([]);       // File objects to upload
-  const [previews, setPreviews]   = useState([]);       // { url, isNew, publicId? }
-  const [toRemove, setToRemove]   = useState([]);       // publicIds to delete
-  const [submitting, setSubmitting] = useState(false);
-  const fileInputRef = useRef(null);
+  usePageTitle('Rooms');
+  const { canManage } = useAuth();
+  const [rooms, setRooms] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [editing, setEditing] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [files, setFiles] = useState([]);
+  const [removeIds, setRemoveIds] = useState([]);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+  const [busyDelete, setBusyDelete] = useState(false);
 
-  const fetchRooms = async () => {
-    try {
-      const { data } = await API.get('/admin/rooms');
-      setRooms(data.data);
-    } catch (err) { console.error(err); }
-    setLoading(false);
-  };
+  useEffect(() => {
+    let cancelled = false;
 
-  useEffect(() => { fetchRooms(); }, []);
+    const load = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const { data } = await API.get('/admin/rooms');
+        if (!cancelled) setRooms(data.data || []);
+      } catch (requestError) {
+        if (!cancelled) setError(getErrorMessage(requestError, 'Rooms could not be loaded.'));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
 
-  const resetForm = () => {
-    setForm(EMPTY_FORM);
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const openCreate = () => {
     setEditing(null);
-    setShowForm(false);
-    setNewFiles([]);
-    setPreviews([]);
-    setToRemove([]);
+    setForm(EMPTY);
+    setFiles([]);
+    setRemoveIds([]);
+    setFieldErrors({});
+    setOpen(true);
   };
 
-  const handleEdit = (room) => {
-    setForm({
-      name:        room.name,
-      description: room.description,
-      price:       String(room.price),
-      capacity:    String(room.capacity),
-      amenities:   room.amenities?.join(', ') || '',
-      roomNumber:  room.roomNumber || '',
-    });
-    // Populate existing image previews
-    const existing = (room.images || []).map(img => ({
-      url:      img.url,
-      isNew:    false,
-      publicId: img.publicId || '',
-    }));
-    setPreviews(existing);
-    setNewFiles([]);
-    setToRemove([]);
-    setEditing(room._id);
-    setShowForm(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const openEdit = (room) => {
+    setEditing(room);
+    setForm(fromRoom(room));
+    setFiles([]);
+    setRemoveIds([]);
+    setFieldErrors({});
+    setOpen(true);
   };
 
-  const handleFileChange = (e) => {
-    const files = Array.from(e.target.files);
-    if (!files.length) return;
-    const combined = [...newFiles, ...files].slice(0, 5); // max 5 images total
-    setNewFiles(combined);
-    const newPreviews = combined.map(f => ({ url: URL.createObjectURL(f), isNew: true }));
-    const existingPreviews = previews.filter(p => !p.isNew);
-    setPreviews([...existingPreviews, ...newPreviews]);
+  const update = (field) => (event) => {
+    const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
+    setForm((current) => ({ ...current, [field]: value }));
   };
 
-  const removePreview = (idx) => {
-    const item = previews[idx];
-    if (!item.isNew && item.publicId) {
-      setToRemove(prev => [...prev, item.publicId]);
-    } else if (item.isNew) {
-      // Remove from newFiles too
-      const newPreviews = previews.filter((_, i) => i !== idx);
-      const newOnly = newPreviews.filter(p => p.isNew);
-      setNewFiles(newFiles.slice(0, newOnly.length));
-    }
-    setPreviews(prev => prev.filter((_, i) => i !== idx));
+  const toggleRemove = (publicId) => {
+    setRemoveIds((current) =>
+      current.includes(publicId) ? current.filter((id) => id !== publicId) : [...current, publicId]
+    );
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
+  const save = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setFieldErrors({});
+
+    const body = new FormData();
+    Object.entries(form).forEach(([key, value]) => body.append(key, value));
+    if (removeIds.length) body.append('removeImages', JSON.stringify(removeIds));
+    files.forEach((file) => body.append('images', file));
+
     try {
-      const fd = new FormData();
-      fd.append('name',        form.name);
-      fd.append('description', form.description);
-      fd.append('price',       form.price);
-      fd.append('capacity',    form.capacity);
-      fd.append('amenities',   form.amenities);
-      fd.append('roomNumber',  form.roomNumber);
-      if (toRemove.length > 0) {
-        fd.append('removeImages', JSON.stringify(toRemove));
-      }
-      newFiles.forEach(f => fd.append('images', f));
-
       if (editing) {
-        await API.put(`/admin/rooms/${editing}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-        toast.success('Room updated!');
+        await API.put(`/admin/rooms/${editing._id}`, body);
+        toast.success('Room updated');
       } else {
-        await API.post('/admin/rooms', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-        toast.success('Room created!');
+        await API.post('/admin/rooms', body);
+        toast.success('Room added to the house');
       }
-      resetForm();
-      fetchRooms();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Operation failed');
+      setOpen(false);
+      setReloadKey((key) => key + 1);
+    } catch (requestError) {
+      setFieldErrors(getFieldErrors(requestError));
+      toast.error(getErrorMessage(requestError, 'That room could not be saved.'));
+    } finally {
+      setSaving(false);
     }
-    setSubmitting(false);
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this room? This cannot be undone.')) return;
+  const confirmDelete = async () => {
+    setBusyDelete(true);
     try {
-      await API.delete(`/admin/rooms/${id}`);
+      await API.delete(`/admin/rooms/${deleting._id}`);
       toast.success('Room deleted');
-      fetchRooms();
-    } catch {
-      toast.error('Delete failed');
+      setDeleting(null);
+      setReloadKey((key) => key + 1);
+    } catch (requestError) {
+      toast.error(getErrorMessage(requestError, 'That room could not be deleted.'));
+    } finally {
+      setBusyDelete(false);
     }
   };
+
+  const existingImages = (editing?.images || []).filter((image) => image.publicId);
 
   return (
-    <div className="animate-fade-in">
-      <div className="admin-page-header">
-        <h1>Rooms Management</h1>
-        <button className="btn btn-primary" onClick={() => { resetForm(); setShowForm(!showForm); }}>
-          <FiPlus /> {showForm ? 'Cancel' : 'Add Room'}
-        </button>
+    <>
+      <div className="admin-page-head">
+        <div>
+          <h1>Rooms.</h1>
+          <p>The rooms that take bookings, with their rate, capacity and photographs.</p>
+        </div>
+        <div className="admin-actions">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setReloadKey((key) => key + 1)}>
+            <Icon name="refresh" size={14} />
+            Refresh
+          </button>
+          {canManage && (
+            <button type="button" className="btn btn--pine btn--sm" onClick={openCreate}>
+              <Icon name="plus" size={14} />
+              Add a room
+            </button>
+          )}
+        </div>
       </div>
 
-      {showForm && (
-        <div className="card" style={{ padding: '2rem', marginBottom: '2rem' }}>
-          <h3 style={{ marginBottom: '1.25rem' }}>{editing ? 'Edit Room' : 'Add New Room'}</h3>
-          <form onSubmit={handleSubmit}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div className="form-group">
-                <label>Room Name *</label>
-                <input className="form-control" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Deluxe Mountain View Room" />
-              </div>
-              <div className="form-group">
-                <label>Room Number</label>
-                <input className="form-control" value={form.roomNumber} onChange={e => setForm({ ...form, roomNumber: e.target.value })} placeholder="e.g. 101" />
-              </div>
-            </div>
+      {!canManage && (
+        <div className="notice" style={{ marginBottom: '1rem' }}>
+          <Icon name="info" />
+          <span>
+            Front-desk accounts can read the room list. Ask an owner or manager to change rates or
+            photographs.
+          </span>
+        </div>
+      )}
 
-            <div className="form-group">
-              <label>Description *</label>
-              <textarea className="form-control" required rows={3} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Describe the room, its views and features..." />
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div className="form-group">
-                <label>Price (PKR/night) *</label>
-                <input type="number" className="form-control" required min="0" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} />
-              </div>
-              <div className="form-group">
-                <label>Capacity (persons) *</label>
-                <input type="number" className="form-control" required min="1" value={form.capacity} onChange={e => setForm({ ...form, capacity: e.target.value })} />
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label>Amenities <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>(comma-separated)</span></label>
-              <input className="form-control" value={form.amenities} onChange={e => setForm({ ...form, amenities: e.target.value })} placeholder="WiFi, TV, AC, Balcony, Room Service..." />
-            </div>
-
-            {/* ── Image Upload ── */}
-            <div className="form-group">
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <FiImage size={14} /> Room Photos <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>(up to 5 images)</span>
-              </label>
-
-              {previews.length > 0 && (
-                <div className="image-preview-grid">
-                  {previews.map((img, idx) => (
-                    <div key={idx} className="image-preview-item">
-                      <img src={img.url} alt={`preview-${idx}`} />
-                      <button type="button" className="image-remove-btn" onClick={() => removePreview(idx)} title="Remove image">
-                        <FiX size={12} />
-                      </button>
-                      {img.isNew && (
-                        <span className="image-new-badge">New</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div
-                className="file-upload-zone"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <FiUpload size={24} />
-                <p>Click to upload room photos</p>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>JPG, PNG, WebP — max 5 images</p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  style={{ display: 'none' }}
-                  onChange={handleFileChange}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting ? 'Saving...' : (editing ? 'Update Room' : 'Create Room')}
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={resetForm}>Cancel</button>
-            </div>
-          </form>
+      {error && (
+        <div className="form-error" role="alert" style={{ marginBottom: '1rem' }}>
+          <Icon name="alert" />
+          <span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="spinner-overlay"><div className="spinner" /></div>
+        <LoadingBlock label="Reading the room list" />
+      ) : rooms.length === 0 ? (
+        <EmptyState icon="bed" eyebrow="The house" title="No rooms have been added yet.">
+          {canManage ? 'Add the first room so guests can book it.' : 'An owner or manager can add rooms.'}
+        </EmptyState>
       ) : (
-        <div className="table-wrapper">
-          <table>
-            <thead>
-              <tr>
-                <th>Photo</th>
-                <th>Name</th>
-                <th>#</th>
-                <th>Price</th>
-                <th>Capacity</th>
-                <th>Amenities</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rooms.length === 0 ? (
-                <tr><td colSpan="8" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>No rooms found</td></tr>
-              ) : rooms.map(r => (
-                <tr key={r._id}>
-                  <td>
-                    {r.images?.[0]?.url ? (
-                      <img
-                        src={r.images[0].url}
-                        alt={r.name}
-                        style={{ width: 60, height: 45, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border-color)' }}
-                      />
-                    ) : (
-                      <div style={{ width: 60, height: 45, background: 'var(--bg-inset)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-                        <FiImage size={16} />
-                      </div>
-                    )}
-                  </td>
-                  <td><strong>{r.name}</strong></td>
-                  <td>{r.roomNumber || '—'}</td>
-                  <td>PKR {r.price?.toLocaleString()}</td>
-                  <td>{r.capacity}</td>
-                  <td>
-                    <div className="amenities">
-                      {r.amenities?.slice(0, 3).map((a, i) => <span key={i} className="amenity-tag">{a}</span>)}
-                      {r.amenities?.length > 3 && <span className="amenity-tag">+{r.amenities.length - 3}</span>}
-                    </div>
-                  </td>
-                  <td>
-                    <span className={`badge ${r.isAvailable ? 'badge-success' : 'badge-danger'}`}>
-                      {r.isAvailable ? 'Available' : 'Unavailable'}
-                    </span>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: '0.25rem' }}>
-                      <button className="btn btn-ghost btn-sm" title="Edit" onClick={() => handleEdit(r)}><FiEdit2 /></button>
-                      <button className="btn btn-ghost btn-sm" title="Delete" style={{ color: 'var(--accent-pink)' }} onClick={() => handleDelete(r._id)}><FiTrash2 /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="admin-grid">
+          {rooms.map((room) => (
+            <article className="admin-card" key={room._id}>
+              <ImagePlate
+                src={room.images?.[0]?.url}
+                alt={room.images?.[0]?.alt || room.name}
+                fallbackLabel="Room photo"
+              />
+              <div className="admin-card__body">
+                <h2 className="admin-card__title">{room.name}</h2>
+                <p className="admin-card__meta">
+                  {room.roomNumber ? `№ ${room.roomNumber} · ` : ''}
+                  {formatMoney(room.price)} / night · sleeps {room.capacity}
+                </p>
+                <div className="badge-row">
+                  <span className={`badge badge--${room.isAvailable ? 'confirmed' : 'cancelled'}`}>
+                    <span className="badge__dot" aria-hidden="true" />
+                    {room.isAvailable ? 'Bookable' : 'Off the market'}
+                  </span>
+                  <span className="badge">{room.images?.length || 0} photos</span>
+                </div>
+                {room.amenities?.length > 0 && (
+                  <p className="admin-card__meta">{room.amenities.slice(0, 5).map(titleCase).join(' · ')}</p>
+                )}
+                {canManage && (
+                  <div className="admin-card__actions">
+                    <button type="button" className="btn btn--quiet btn--sm" onClick={() => openEdit(room)}>
+                      <Icon name="edit" size={13} />
+                      Edit
+                    </button>
+                    <button type="button" className="btn btn--quiet btn--sm" onClick={() => setDeleting(room)}>
+                      <Icon name="trash" size={13} />
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            </article>
+          ))}
         </div>
       )}
-    </div>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={editing ? `Edit ${editing.name}` : 'Add a room'}
+        description="Rates are per night. Photos are optional but help the room page."
+        size="wide"
+        footer={
+          <div className="admin-actions" style={{ marginLeft: 'auto' }}>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+            <button type="submit" form="room-form" className="btn btn--pine btn--sm" disabled={saving}>
+              {saving ? 'Saving…' : editing ? 'Save room' : 'Add room'}
+            </button>
+          </div>
+        }
+      >
+        <form id="room-form" className="editor-grid" onSubmit={save}>
+          <div className="form-grid">
+            <Field label="Room name" htmlFor="room-name" error={fieldErrors.name}>
+              <input id="room-name" className="field__control" value={form.name} onChange={update('name')} required />
+            </Field>
+            <Field label="Room number" htmlFor="room-number" error={fieldErrors.roomNumber} optional>
+              <input
+                id="room-number"
+                className="field__control"
+                value={form.roomNumber}
+                onChange={update('roomNumber')}
+                maxLength={12}
+              />
+            </Field>
+            <Field label="Rate per night (PKR)" htmlFor="room-price" error={fieldErrors.price}>
+              <input
+                id="room-price"
+                className="field__control"
+                type="number"
+                min="0"
+                step="1"
+                value={form.price}
+                onChange={update('price')}
+                required
+              />
+            </Field>
+            <Field label="Sleeps" htmlFor="room-capacity" error={fieldErrors.capacity}>
+              <input
+                id="room-capacity"
+                className="field__control"
+                type="number"
+                min="1"
+                max="5000"
+                value={form.capacity}
+                onChange={update('capacity')}
+                required
+              />
+            </Field>
+            <Field
+              label="Description"
+              htmlFor="room-description"
+              error={fieldErrors.description}
+              className="field--full"
+              hint="At least 10 characters. Shown on the room page."
+            >
+              <textarea
+                id="room-description"
+                className="field__control"
+                rows={4}
+                maxLength={5000}
+                value={form.description}
+                onChange={update('description')}
+                required
+              />
+            </Field>
+            <Field
+              label="Amenities"
+              htmlFor="room-amenities"
+              error={fieldErrors.amenities}
+              className="field--full"
+              hint="Separate with commas: heating, hot water, mountain view"
+            >
+              <input
+                id="room-amenities"
+                className="field__control"
+                value={form.amenities}
+                onChange={update('amenities')}
+              />
+            </Field>
+            <Field label="Photos" htmlFor="room-images" className="field--full" hint="Up to 5 images, 5 MB each.">
+              <input
+                id="room-images"
+                className="field__control"
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(event) => setFiles(Array.from(event.target.files || []).slice(0, 5))}
+              />
+            </Field>
+            <label className="check field--full">
+              <input type="checkbox" checked={form.isAvailable} onChange={update('isAvailable')} />
+              <span>Bookable — guests can reserve this room</span>
+            </label>
+          </div>
+
+          {existingImages.length > 0 && (
+            <div>
+              <p className="admin-panel__meta" style={{ marginBottom: '0.5rem' }}>
+                Current photos — mark any you want removed
+              </p>
+              <div className="thumb-grid">
+                {existingImages.map((image) => {
+                  const removed = removeIds.includes(image.publicId);
+                  return (
+                    <div className="thumb" key={image.publicId}>
+                      <img
+                        src={image.url}
+                        alt={image.alt || editing?.name || 'Room photo'}
+                        style={removed ? { opacity: 0.3 } : undefined}
+                      />
+                      <button
+                        type="button"
+                        className="thumb__remove"
+                        onClick={() => toggleRemove(image.publicId)}
+                        aria-pressed={removed}
+                        aria-label={removed ? 'Keep this photo' : 'Remove this photo'}
+                      >
+                        <Icon name={removed ? 'refresh' : 'close'} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
+        title="Delete this room?"
+        description={
+          deleting
+            ? `${deleting.name} is removed from the house along with its photos. Bookings keep their record.`
+            : ''
+        }
+        footer={
+          <div className="admin-actions" style={{ marginLeft: 'auto' }}>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setDeleting(null)}>
+              Keep the room
+            </button>
+            <button type="button" className="btn btn--danger btn--sm" onClick={confirmDelete} disabled={busyDelete}>
+              {busyDelete ? 'Deleting…' : 'Delete room'}
+            </button>
+          </div>
+        }
+      >
+        <p style={{ color: 'var(--ink-muted)' }}>
+          Rooms with upcoming or pending bookings cannot be deleted until those bookings are
+          resolved.
+        </p>
+      </Modal>
+    </>
   );
 }

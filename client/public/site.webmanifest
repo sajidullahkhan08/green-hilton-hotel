@@ -1,0 +1,17 @@
+{
+  "name": "Green Hilton Hotel — Shangla Top",
+  "short_name": "Green Hilton",
+  "description": "A stone mountain house at Shangla Top, Khyber Pakhtunkhwa.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#E7EBE3",
+  "theme_color": "#16231E",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

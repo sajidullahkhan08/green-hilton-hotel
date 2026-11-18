@@ -1,360 +1,167 @@
-# 🏨 Green Hilton Hotel Management System
+# Green Hilton Hotel
 
-A full-stack MERN (MongoDB, Express.js, React, Node.js) hotel management web application for **Green Hilton Hotel**, located at **Shangla Top, KPK, Pakistan**. The system provides a complete public-facing booking website for guests and a fully isolated, role-gated staff administration dashboard.
+A full-stack booking website and staff desk for Green Hilton Hotel, Shangla Top, Khyber Pakhtunkhwa. Guests browse rooms, the wedding hall, the kitchen and the valley gallery, then send a booking request with a deposit receipt. Staff verify the deposit, confirm or reject the stay, and answer enquiries from one role-gated desk.
 
----
+- **Client:** React 19, Vite, React Router, Axios, custom CSS design system
+- **Server:** Node.js, Express 4, Mongoose 8, JWT in an httpOnly cookie, Cloudinary, Nodemailer
+- **Tests:** Node test runner, Supertest, `mongodb-memory-server` (45 tests)
 
-## 🌟 Live Features
+## Contents
 
-### 🌐 Public Website (Customer-Facing)
-- **Home Page** — Hero carousel with hotel images, services overview, featured rooms, stats
-- **Rooms** — Browse all available rooms with filters, images, amenities, and pricing
-- **Room Detail** — Full room view, image gallery, availability check, booking CTA
-- **Wedding Hall** — Dedicated hall page with photo gallery, capacity, and pricing
-- **Restaurant** — Full menu with categories (BBQ, Main Course, Rice, Beverages, Desserts)
-- **Gallery** — Cloudinary-hosted photo gallery with lightbox view
-- **About** — Dynamic content (editable from admin), hotel history, mission
-- **Contact** — Contact form, hotel address, hours
-- **Booking Form** — Guests can book without creating an account (name, CNIC, email, phone, payment proof upload)
-- **Dark Mode** — Full dark/light mode toggle persisted in localStorage
+| Document | Purpose |
+| --- | --- |
+| [docs/API.md](docs/API.md) | Every endpoint, payload, role gate and error shape |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Production topology, environment variables, seed and go-live checklist |
+| [docs/SECURITY.md](docs/SECURITY.md) | Implemented controls, operational checks and known limits |
 
-### 👤 Guest Account (Optional)
-- **Register / Login** — Optional guest account at `/login` and `/register`
-- **My Profile** — Tabbed view:
-  - **My Bookings** — All past/current bookings, status badges, cancel option, payment receipt link
-  - **My Inquiries** — All submitted inquiries with staff response visible (expandable cards)
+## Features
 
-### 🔐 Separate Admin Portal (`/admin/login`)
-- Completely isolated from the customer login at `/login`
-- Staff-only — guests attempting to log in are rejected with a `403` and redirected
-- Customer accounts attempting staff login are rejected and guided to the correct portal
+### Public site
 
----
+- Home page with a managed hero carousel, live rates and service overview
+- Rooms index with price, capacity, sort and search filters; room detail pages with availability and quote
+- Wedding hall page with capacity, rates and availability check
+- Restaurant menu grouped by category
+- Gallery with managed captions and categories
+- About and contact pages whose copy is edited from the desk
+- Booking request form with live availability, automatic quote, 25% deposit and receipt upload
+- Booking tracking by reference and email — no account required
+- Enquiry form for rooms, the kitchen, the hall and general questions
+- Optional guest account: register, sign in, my bookings, my enquiries, cancel a booking, profile and password reset
 
-## 🛡️ Staff Admin Dashboard (`/admin`)
+### Staff desk (`/admin`)
 
-Accessible **only** at `/admin` after authenticating at `/admin/login`. Guests and unauthenticated users are hard-redirected away by both the `StaffRoute` guard in the frontend and JWT + role checks on every backend route.
+- Dashboard: booking and enquiry counters, confirmed revenue, deposits, 6-month revenue chart, recent bookings
+- Booking ledger with status/search filters, payment proof, confirm / reject / complete / cancel actions
+- Enquiry book with internal notes and a reply to the guest
+- Room inventory, hall configuration and menu editing (with Cloudinary images)
+- Gallery, hero slides and about/contact copy editing
+- Account management and personal staff profile with password change
 
-### Role-Based Access
+### Roles
 
-| Feature | Owner | Manager | Receptionist |
-|:---|:---:|:---:|:---:|
-| Dashboard / Analytics | ✅ | ✅ | ✅ |
-| Bookings | ❌ | ✅ | ✅ |
-| Inquiries | ❌ | ✅ | ✅ |
-| Rooms | ❌ | ✅ | ✅ |
-| Hall Config | ❌ | ✅ | ✅ |
-| Menu | ❌ | ✅ | ✅ |
-| Gallery | ❌ | ✅ | ❌ |
-| Hero Slides | ❌ | ✅ | ❌ |
-| Content | ❌ | ✅ | ❌ |
-| Users | ❌ | ✅ | ❌ |
-| My Profile | ✅ | ✅ | ✅ |
+| Area | Owner | Manager | Receptionist |
+| --- | :---: | :---: | :---: |
+| Dashboard, bookings, enquiries, my profile | yes | yes | yes |
+| Rooms, hall, menu (management pages) | yes | yes | no |
+| Gallery, hero slides, page content | yes | yes | no |
+| Accounts page | full control | read only | no |
 
-### Admin Modules
+The API enforces the same boundaries: management writes require `owner` or `manager`, account writes require `owner`, and the frontend hides or blocks pages a role cannot use.
 
-#### 📊 Dashboard
-- Total bookings, pending approvals, confirmed, rooms count
-- New inquiries, registered guests
-- Revenue & deposit totals
-- Recent bookings table
-
-#### 📅 Bookings
-- Full CRUD: view, confirm, reject, complete, cancel
-- Filter by status (Pending, Confirmed, Rejected, Completed, Cancelled)
-- Payment proof image viewer
-
-#### 💬 Inquiries — *Custom Response*
-- Full inquiry detail modal with **custom response textarea**
-- Response is saved with `respondedAt` timestamp and `respondedBy` (staff name/role)
-- Staff can also update inquiry status and write internal notes
-- Guest-visible response shows in the guest's **My Inquiries** tab with staff name/role
-
-#### 🛏️ Rooms — *Real Image Upload*
-- Full CRUD with **real photo upload** (up to 5 images per room)
-- Image preview grid with per-image remove button (deletes from Cloudinary)
-- Table shows room thumbnail
-- Supports adding/removing images when editing an existing room
-
-#### 🎪 Hall Config — *Real Image Upload*
-- Edit hall name, description, price, capacity, amenities
-- **Real photo upload** for hall images (up to 5)
-- Side-by-side form + image management layout
-- Supports adding/removing hall photos anytime
-
-#### 🍽️ Menu
-- Full CRUD with image upload per menu item
-- Category filtering (BBQ, Appetizers, Main Course, Rice, Beverages, Desserts)
-
-#### 🖼️ Gallery
-- Upload photos to hotel gallery (displayed on public Gallery page)
-- Delete photos (removes from Cloudinary)
-
-#### 🎞️ Hero Slides
-- Manage home page hero carousel images, captions, and ordering
-
-#### 📝 Content
-- Edit About page and Contact page content in-browser
-
-#### 👥 Users
-- Create, edit, delete staff accounts (Manager only)
-- Assign roles: owner, manager, receptionist, guest
-
-#### 👤 My Profile (Staff)
-- Every staff member has their own profile in the admin dashboard
-- Edit name, email, phone
-- Separate **Change Password** section (requires current password verification)
-
----
-
-## 🏗️ Tech Stack
-
-| Layer | Technology |
-|:---|:---|
-| Frontend | React 18, React Router v6, Vite |
-| Styling | Vanilla CSS, CSS Variables, Dark Mode |
-| Backend | Node.js, Express.js |
-| Database | MongoDB Atlas, Mongoose ODM |
-| Auth | JWT (JSON Web Tokens), bcryptjs |
-| File Storage | Cloudinary (rooms, hall, gallery, menu, bookings) |
-| HTTP Client | Axios |
-| Notifications | react-hot-toast |
-| Icons | react-icons (Feather) |
-
----
-
-## 📁 Project Structure
+## Project layout
 
 ```
-green-hilton-hotel/
-├── client/                         # React frontend (Vite)
-│   └── src/
-│       ├── Admin/
-│       │   ├── AdminLayout.jsx     # Sidebar nav + StaffRoute guard
-│       │   ├── Dashboard.jsx
-│       │   ├── InquiriesModule.jsx # Custom response modal
-│       │   ├── StaffProfile.jsx    # Staff self-profile (NEW)
-│       │   ├── Bookings/
-│       │   │   └── BookingsModule.jsx
-│       │   ├── Inventory/
-│       │   │   ├── RoomsCRUD.jsx   # Image upload + removal
-│       │   │   ├── HallConfigCRUD.jsx  # Image upload + removal
-│       │   │   └── MenuCRUD.jsx
-│       │   ├── Users/
-│       │   │   └── UsersModule.jsx
-│       │   ├── GalleryModule.jsx
-│       │   ├── HeroSlidesModule.jsx
-│       │   ├── InquiriesModule.jsx
-│       │   └── StaticContentModule.jsx
-│       ├── context/
-│       │   ├── AuthContext.jsx     # login() + adminLogin() + isStaff/isGuest
-│       │   └── ThemeContext.jsx
-│       ├── pages/
-│       │   ├── AdminLogin.jsx      # Standalone dark staff portal (/admin/login)
-│       │   ├── Login.jsx           # Customer portal only (/login)
-│       │   ├── Register.jsx
-│       │   ├── Profile.jsx         # Tabbed: Bookings + Inquiries w/ responses
-│       │   ├── Home.jsx
-│       │   ├── Rooms.jsx
-│       │   ├── RoomDetail.jsx
-│       │   ├── Restaurant.jsx
-│       │   ├── WeddingHall.jsx
-│       │   ├── Gallery.jsx
-│       │   ├── About.jsx
-│       │   ├── Contact.jsx
-│       │   └── BookingForm.jsx
-│       ├── components/
-│       │   ├── Navbar.jsx
-│       │   └── Footer.jsx
-│       ├── api.js                  # Axios instance
-│       ├── App.jsx                 # Routes + StaffRoute guard
-│       └── index.css               # All styles + dark mode + new components
-│
-└── server/                         # Express backend
-    ├── models/
-    │   ├── User.js
-    │   ├── Room.js
-    │   ├── Booking.js
-    │   ├── Inquiry.js              # + staffResponse, respondedAt, respondedBy
-    │   ├── MenuItem.js
-    │   ├── Gallery.js
-    │   ├── HeroSlide.js
-    │   └── StaticContent.js
-    ├── routes/
-    │   ├── authRoutes.js           # /login (guest) + /admin-login (staff)
-    │   ├── adminRoutes.js          # All staff-only routes + /admin/profile
-    │   └── publicRoutes.js         # Public + /inquiries/my
-    ├── middleware/
-    │   └── auth.js                 # protect, authorize, optionalProtect
-    ├── seed.js                     # Database seeder (no flats)
-    └── index.js                    # Express app entry
+client/
+  src/
+    api.js              Axios client, error helpers
+    components/ui/      Buttons, fields, modal, badges, empty states
+    components/layout/  Public shell, navbar, footer
+    pages/              Public pages and auth screens
+    Admin/              Staff desk modules
+    context/            Auth provider and role labels
+    styles/             Tokens, base, layout, components, pages, admin
+server/
+  app.js                Express app, security middleware, health check
+  server.js             Process entry point
+  config/               Environment parsing and Cloudinary
+  middleware/           Auth, RBAC, validation, rate limits, uploads, errors
+  models/               Mongoose schemas
+  routes/               Public, auth and admin routers
+  services/             Booking, auth, enquiry, dashboard, image handling
+  utils/                Pricing, availability, cookies, notifications, errors
+  validators/           express-validator chains
+  tests/                Node test runner suites
+  scripts/qa-server.js  In-memory seeded API for browser QA
 ```
 
----
+## Local setup
 
-## 🔐 Authentication & Security
-
-### Two Separate Login Portals
-
-| Portal | URL | Who Can Login |
-|:---|:---|:---|
-| Customer Portal | `/login` | Guests only — staff get a `403` + redirect message |
-| Admin Portal | `/admin/login` | Staff only — guests get a `403` |
-
-### Frontend Guards
-- **`ProtectedRoute`** — requires any authenticated user (e.g. `/profile`)
-- **`StaffRoute`** — requires staff role; unauthenticated → `/admin/login`, guests → `/`
-
-### Backend Guards
-- `protect` middleware — verifies JWT on every admin route
-- `authorize(...roles)` — role-based access per route
-- `/admin/profile/password` — requires current password verification before changing
-
----
-
-## 🚀 Setup & Installation
-
-### Prerequisites
-- Node.js 18+
-- MongoDB Atlas account
-- Cloudinary account
-
-### 1. Clone & Install
+Requirements: Node.js 20 or newer, MongoDB 6 or newer (local or Atlas), and optionally Cloudinary and SMTP credentials.
 
 ```bash
-git clone <repo-url>
-cd green-hilton-hotel
+# 1. API
+cd server
+cp .env.example .env          # set MONGO_URI and JWT_SECRET at minimum
+npm install
+npm run seed                  # wipes and reseeds the database
+npm run dev                   # http://localhost:5000
 
-# Install backend dependencies
-cd server && npm install
-
-# Install frontend dependencies
-cd ../client && npm install
+# 2. Client (second terminal)
+cd client
+npm install
+npm run dev                   # http://localhost:5173, proxies /api to :5000
 ```
 
-### 2. Configure Environment Variables
+`npm run seed` is destructive: it deletes and re-creates all collections. It refuses to run when `NODE_ENV=production` unless `FORCE_SEED=1` is set.
 
-Create `server/.env`:
+### Demo logins (from the seed)
 
-```env
-MONGO_URI=mongodb+srv://<user>:<password>@cluster0.amcjbfb.mongodb.net/?appName=Cluster0
-JWT_SECRET=your_strong_jwt_secret_here
-JWT_EXPIRE=7d
-PORT=5000
+| Role | Email | Password |
+| --- | --- | --- |
+| Owner | `owner@greenhilton.pk` | `OwnerDemo!2026` |
+| Manager | `manager@greenhilton.pk` | `ManagerDemo!2026` |
+| Receptionist | `reception@greenhilton.pk` | `FrontDeskDemo!2026` |
+| Guest | `guest@greenhilton.pk` | `GuestDemo!2026` |
 
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-```
+Change or remove these accounts before launch.
 
-### 3. Seed the Database
+### Browser QA without a database
 
 ```bash
 cd server
-node seed.js
+node scripts/qa-server.js     # seeded in-memory MongoDB on :5000
 ```
 
-This creates:
-- 4 staff accounts (owner, manager, receptionist, guest)
-- 4 hotel rooms with Unsplash photos
-- 1 wedding hall
-- 12 menu items
-- Static about + contact content
-- 3 sample inquiries (2 with staff responses)
+Then run the client against it. The script never touches your real database. If Cloudinary is configured in `.env`, uploads still go to that account, so point QA at a dedicated Cloudinary environment when possible.
 
-### 4. Run the Application
+## Scripts
+
+| Directory | Command | What it does |
+| --- | --- | --- |
+| `client` | `npm run dev` | Vite dev server on :5173 |
+| `client` | `npm run build` | Production bundle in `client/dist` |
+| `client` | `npm run lint` | ESLint (flat config, react-hooks rules) |
+| `client` | `npm run preview` | Serve the built bundle |
+| `server` | `npm run dev` | API with `node --watch` |
+| `server` | `npm start` | API for production |
+| `server` | `npm run seed` | Wipe and reseed the database |
+| `server` | `npm test` | 45 unit and API integration tests |
+
+## Pricing and booking rules
+
+- The hall is booked per event day; rooms are booked per night, up to 60 nights.
+- The deposit is 25% of the total, rounded up to the rupee.
+- Double bookings are rejected by an overlap query on active bookings, and the API rechecks availability at submit time.
+- Booking states: `Pending Confirmation` -> `Confirmed` -> `Completed`, with `Rejected` and `Cancelled` branches. Transitions are validated server-side.
+- Payment receipts are stored privately in Cloudinary and streamed only to the owning guest or staff.
+
+## Environment variables
+
+All server variables are documented in [`server/.env.example`](server/.env.example). The essentials:
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `MONGO_URI` | yes | MongoDB connection string |
+| `JWT_SECRET` | yes | 32+ characters in production |
+| `CLIENT_URL` | yes in production | Comma-separated allowed origins for CORS |
+| `PORT` | no | Defaults to 5000 |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | for uploads | Uploads return 503 when unset |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_EMAIL`, `SMTP_PASSWORD`, `FROM_EMAIL`, `FROM_NAME` | for email | Booking confirmations and password resets |
+| `HOTEL_PHONE`, `HOTEL_EMAIL` | no | Shown on the public site |
+| `SEED_*_PASSWORD` | seed only | Never set in production |
+
+Client: set `VITE_API_URL` to the API origin in production (for example `https://api.example.com/api`). When the site and API share an origin, leave it unset and proxy `/api`.
+
+## Verification
 
 ```bash
-# Start backend (from /server)
-npm run dev
-
-# Start frontend (from /client)
-npm run dev
+cd client && npm run lint && npm run build
+cd server && npm test
+cd client && npm audit --omit=dev
+cd server && npm audit --omit=dev
 ```
 
----
+Continuous integration runs the same checks from [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
-## 🔑 Default Credentials
-
-> **Note:** After seeding, use the correct login portal.
-
-### Staff — use `/admin/login`
-| Role | Email | Password |
-|:---|:---|:---|
-| Owner | sajiidullahkhan0348@gmail.com | owner123456 |
-| Manager | manager@greenhilton.com | manager123456 |
-| Receptionist | reception@greenhilton.com | reception123456 |
-
-### Guest — use `/login`
-| Role | Email | Password |
-|:---|:---|:---|
-| Guest | guest@test.com | guest123456 |
-
----
-
-## 📡 API Reference
-
-### Public Endpoints
-
-| Method | Route | Description |
-|:---|:---|:---|
-| GET | `/api/rooms` | Get all rooms |
-| GET | `/api/rooms/:id` | Get room by ID |
-| GET | `/api/hall` | Get hall config |
-| GET | `/api/menu` | Get full menu |
-| GET | `/api/gallery` | Get gallery images |
-| GET | `/api/hero-slides` | Get hero carousel slides |
-| GET | `/api/content/:page` | Get static page content |
-| POST | `/api/inquiries` | Submit a new inquiry |
-| GET | `/api/inquiries/my?email=` | Get guest's own inquiries by email |
-| POST | `/api/bookings` | Create a booking (no auth required) |
-| GET | `/api/bookings/my` | Get own bookings (auth required) |
-| PUT | `/api/bookings/:id/cancel` | Cancel own booking |
-
-### Auth Endpoints
-
-| Method | Route | Description |
-|:---|:---|:---|
-| POST | `/api/auth/register` | Guest registration |
-| POST | `/api/auth/login` | Guest login (staff rejected) |
-| POST | `/api/auth/admin-login` | Staff login (guests rejected) |
-| GET | `/api/auth/me` | Get current user |
-| POST | `/api/auth/logout` | Logout |
-
-### Admin Endpoints (JWT Required, Role-Based)
-
-| Method | Route | Roles |
-|:---|:---|:---|
-| GET | `/api/admin/dashboard` | all staff |
-| GET/PUT | `/api/admin/inquiries` | manager, receptionist |
-| PUT | `/api/admin/inquiries/:id` | manager, receptionist |
-| GET/POST/PUT/DELETE | `/api/admin/rooms` | manager, receptionist |
-| GET/PUT | `/api/admin/hall` | manager, receptionist |
-| GET/POST/PUT/DELETE | `/api/admin/menu` | manager, receptionist |
-| GET/POST/DELETE | `/api/admin/gallery` | manager |
-| GET/POST/PUT/DELETE | `/api/admin/hero-slides` | manager |
-| GET/PUT | `/api/admin/content/:page` | manager |
-| GET/POST/PUT/DELETE | `/api/admin/users` | manager |
-| GET/PUT | `/api/admin/profile` | all staff |
-| PUT | `/api/admin/profile/password` | all staff |
-
----
-
-## 🔄 Key Architectural Decisions
-
-1. **No Flats** — The "Flats" service type has been completely removed from both frontend and backend. The system supports Rooms, Hall, and Restaurant only.
-2. **Dual Login Portals** — Separate JWT-authenticated portals prevent staff dashboard exposure to guest sessions.
-3. **Guest-Optional Booking** — Booking doesn't require a guest account; all required details are collected in the form.
-4. **Inquiry Responses Visible to Guests** — Staff replies are stored in the Inquiry model and displayed in the guest's Profile page under "My Inquiries".
-5. **Real Image Uploads** — Rooms and Hall photos are uploaded directly to Cloudinary via the admin interface, with per-image removal support.
-6. **Staff Profile in Admin** — Staff manage their own credentials inside the admin dashboard, completely separate from the public guest profile page.
-
----
-
-## 📸 Cloudinary Configuration
-
-All images (room photos, hall photos, gallery, menu, hero slides, payment proofs) are stored in Cloudinary under the `green_hilton` folder. Image upload is handled via `multer-storage-cloudinary` on the backend.
-
----
-
-*Built with ❤️ for Green Hilton Hotel, Shangla Top, KPK, Pakistan.*
+The interface has also been exercised end to end at 1440 px and 390 px: public browsing, booking and tracking, enquiry submission, staff sign-in, booking confirmation, enquiry replies, inventory/menu/gallery/hero CRUD, content and hall saves, account lifecycle, password change and receptionist read-only boundaries.

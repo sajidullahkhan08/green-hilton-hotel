@@ -1,106 +1,211 @@
-import { useState, useEffect } from 'react';
-import { FiCalendar, FiHome, FiUsers, FiMessageSquare, FiCheckCircle, FiClock } from 'react-icons/fi';
-import API from '../api';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import API, { getErrorMessage } from '../api';
+import usePageTitle from '../hooks/usePageTitle';
+import {
+  formatDate,
+  formatDateRange,
+  formatMoney,
+  formatMoneyShort,
+} from '../utils/format';
+import Icon from '../components/ui/Icon';
+import { LoadingBlock } from '../components/ui/Loader';
+import StatusBadge from '../components/ui/StatusBadge';
 
 export default function Dashboard() {
+  usePageTitle('Dashboard');
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const { data } = await API.get('/admin/dashboard');
-        setStats(data.data);
-      } catch (err) { console.error(err); }
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await API.get('/admin/dashboard');
+      setStats(data.data);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'The dashboard could not be loaded.'));
+    } finally {
       setLoading(false);
-    };
-    fetchStats();
+    }
   }, []);
 
-  if (loading) return <div className="spinner-overlay"><div className="spinner" /></div>;
+  useEffect(() => {
+    load();
+  }, [load, reloadKey]);
+
+  const chartMax = Math.max(
+    1,
+    ...(stats?.revenueByMonth || []).map((month) => Number(month.revenue) || 0)
+  );
 
   return (
-    <div className="animate-fade-in">
-      <div className="admin-page-header">
-        <h1>Dashboard</h1>
-      </div>
-
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-icon"><FiCalendar /></div>
-          <div className="stat-info">
-            <h3>{stats?.totalBookings || 0}</h3>
-            <p>Total Bookings</p>
-          </div>
+    <>
+      <div className="admin-page-head">
+        <div>
+          <h1>The register at a glance.</h1>
+          <p>Confirmed stays, deposits held and the enquiries still waiting on a reply.</p>
         </div>
-        <div className="stat-card">
-          <div className="stat-icon" style={{ background: '#fef3c7', color: '#92400e' }}><FiClock /></div>
-          <div className="stat-info">
-            <h3>{stats?.pendingBookings || 0}</h3>
-            <p>Pending Approval</p>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon" style={{ background: 'var(--primary-100)', color: 'var(--primary-700)' }}><FiCheckCircle /></div>
-          <div className="stat-info">
-            <h3>{stats?.confirmedBookings || 0}</h3>
-            <p>Confirmed</p>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon"><FiHome /></div>
-          <div className="stat-info">
-            <h3>{stats?.totalRooms || 0}</h3>
-            <p>Rooms</p>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon" style={{ background: '#fce7f3', color: '#9d174d' }}><FiMessageSquare /></div>
-          <div className="stat-info">
-            <h3>{stats?.newInquiries || 0}</h3>
-            <p>New Inquiries</p>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon"><FiUsers /></div>
-          <div className="stat-info">
-            <h3>{stats?.totalGuests || 0}</h3>
-            <p>Registered Guests</p>
-          </div>
+        <div className="admin-actions">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setReloadKey((key) => key + 1)}>
+            <Icon name="refresh" size={14} />
+            Refresh
+          </button>
+          <Link to="/admin/bookings" className="btn btn--pine btn--sm">
+            Open bookings
+            <Icon name="arrowRight" size={14} />
+          </Link>
         </div>
       </div>
 
-      <h3 style={{ marginBottom: '1rem' }}>Recent Bookings</h3>
-      <div className="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>Guest</th>
-              <th>Room</th>
-              <th>Check-in</th>
-              <th>Status</th>
-              <th>Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats?.recentBookings?.length > 0 ? stats.recentBookings.map(b => (
-              <tr key={b._id}>
-                <td>{b.guestName}</td>
-                <td>{b.room?.name || '—'}</td>
-                <td>{new Date(b.checkIn).toLocaleDateString()}</td>
-                <td>
-                  <span className={`badge ${b.status === 'Confirmed' ? 'badge-success' : b.status === 'Pending Confirmation' ? 'badge-warning' : 'badge-danger'}`}>
-                    {b.status}
-                  </span>
-                </td>
-                <td>{new Date(b.createdAt).toLocaleDateString()}</td>
-              </tr>
-            )) : (
-              <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--gray-400)' }}>No bookings yet</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      {error && (
+        <div className="form-error" role="alert" style={{ marginBottom: '1.25rem' }}>
+          <Icon name="alert" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {loading && !stats ? (
+        <LoadingBlock label="Reading the register" />
+      ) : (
+        stats && (
+          <>
+            <div className="kpi-grid">
+              <div className="kpi kpi--pine">
+                <span className="kpi__label">Revenue booked</span>
+                <span className="kpi__value">{formatMoneyShort(stats.totalRevenue)}</span>
+                <span className="kpi__hint">
+                  Deposits held {formatMoneyShort(stats.totalDeposits)}
+                </span>
+              </div>
+              <div className="kpi kpi--signal">
+                <span className="kpi__label">Awaiting confirmation</span>
+                <span className="kpi__value">{stats.pendingBookings}</span>
+                <span className="kpi__hint">Verify the deposit, then confirm</span>
+              </div>
+              <div className="kpi">
+                <span className="kpi__label">New enquiries</span>
+                <span className="kpi__value">{stats.newInquiries}</span>
+                <span className="kpi__hint">Unanswered messages from guests</span>
+              </div>
+              <div className="kpi">
+                <span className="kpi__label">Rooms in service</span>
+                <span className="kpi__value">{stats.totalRooms}</span>
+                <span className="kpi__hint">{stats.confirmedBookings} stays confirmed</span>
+              </div>
+            </div>
+
+            <div className="dash-grid">
+              <section className="admin-panel" aria-labelledby="revenue-heading">
+                <div className="admin-panel__head">
+                  <h2 className="admin-panel__title" id="revenue-heading">
+                    Revenue, last six months
+                  </h2>
+                  <span className="admin-panel__meta">Confirmed &amp; completed</span>
+                </div>
+                <div className="admin-panel__body">
+                  <div className="chart" role="img" aria-label="Bar chart of revenue over the last six months">
+                    {stats.revenueByMonth.map((month) => (
+                      <div className="chart__col" key={month.key}>
+                        <span className="chart__value">{formatMoneyShort(month.revenue)}</span>
+                        <div className="chart__track">
+                          <div
+                            className="chart__fill"
+                            style={{ height: `${Math.round((month.revenue / chartMax) * 100)}%` }}
+                          />
+                        </div>
+                        <span className="chart__label">{month.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="chart__foot">
+                    <span>Bookings: {stats.revenueByMonth.reduce((sum, month) => sum + month.bookings, 0)}</span>
+                    <span>Total in ledger: {formatMoney(stats.totalRevenue)}</span>
+                  </div>
+                </div>
+              </section>
+
+              <section className="admin-panel" aria-labelledby="quick-heading">
+                <div className="admin-panel__head">
+                  <h2 className="admin-panel__title" id="quick-heading">
+                    Quick counts
+                  </h2>
+                </div>
+                <div className="admin-quick">
+                  <Link to="/admin/bookings">
+                    <span className="admin-quick__label">All bookings</span>
+                    <span className="admin-quick__value">{stats.totalBookings}</span>
+                  </Link>
+                  <Link to="/admin/inquiries">
+                    <span className="admin-quick__label">Enquiries</span>
+                    <span className="admin-quick__value">{stats.newInquiries}</span>
+                  </Link>
+                  <Link to="/admin/rooms">
+                    <span className="admin-quick__label">Rooms</span>
+                    <span className="admin-quick__value">{stats.totalRooms}</span>
+                  </Link>
+                  <Link to="/admin/users">
+                    <span className="admin-quick__label">Guest accounts</span>
+                    <span className="admin-quick__value">{stats.totalGuests}</span>
+                  </Link>
+                </div>
+              </section>
+            </div>
+
+            <section className="admin-panel" aria-labelledby="recent-heading" style={{ marginTop: '1rem' }}>
+              <div className="admin-panel__head">
+                <h2 className="admin-panel__title" id="recent-heading">
+                  Latest bookings
+                </h2>
+                <Link to="/admin/bookings" className="text-link" style={{ fontSize: '0.72rem' }}>
+                  View all
+                </Link>
+              </div>
+              {stats.recentBookings.length === 0 ? (
+                <div className="admin-panel__body">
+                  <p style={{ color: 'var(--ink-muted)' }}>No bookings have come in yet.</p>
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Reference</th>
+                        <th>Guest</th>
+                        <th>Listing</th>
+                        <th>Stay</th>
+                        <th className="cell-num">Value</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {stats.recentBookings.map((booking) => (
+                        <tr key={booking._id}>
+                          <td>
+                            <span className="mono">{booking.code}</span>
+                            <span className="admin-card__meta" style={{ display: 'block' }}>
+                              {formatDate(booking.createdAt)}
+                            </span>
+                          </td>
+                          <td>{booking.guestName}</td>
+                          <td>{booking.room?.name || '—'}</td>
+                          <td>{formatDateRange(booking.checkIn, booking.checkOut)}</td>
+                          <td className="cell-num">{formatMoney(booking.totalPrice)}</td>
+                          <td>
+                            <StatusBadge status={booking.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        )
+      )}
+    </>
   );
 }

@@ -1,72 +1,58 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const AppError = require('../utils/AppError');
+const asyncHandler = require('../utils/asyncHandler');
+const { env } = require('../config/env');
+const { AUTH_COOKIE } = require('../utils/cookies');
 
-const protect = async (req, res, next) => {
-  let token;
-
-  // Check for token in cookies first, then Authorization header
-  if (req.cookies && req.cookies.token) {
-    token = req.cookies.token;
-  } else if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
-  ) {
-    token = req.headers.authorization.split(' ')[1];
-  }
-
-  if (!token) {
-    return res.status(401).json({
-      success: false,
-      message: 'Not authorized to access this route',
-    });
-  }
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id);
-
-    if (!req.user) {
-      return res.status(401).json({
-        success: false,
-        message: 'User not found',
-      });
-    }
-
-    next();
-  } catch (error) {
-    return res.status(401).json({
-      success: false,
-      message: 'Not authorized to access this route',
-    });
-  }
+const readToken = (req) => {
+  if (req.cookies?.[AUTH_COOKIE]) return req.cookies[AUTH_COOKIE];
+  const header = req.headers.authorization;
+  if (header?.startsWith('Bearer ')) return header.slice(7);
+  return null;
 };
 
-// Same as protect but doesn't reject — sets req.user = null if no token
-const optionalProtect = async (req, res, next) => {
-  let token;
+const resolveUser = async (token) => {
+  const decoded = jwt.verify(token, env.jwtSecret);
+  const user = await User.findById(decoded.id);
+  if (!user) throw AppError.unauthorized('Your account is no longer available');
+  return user;
+};
 
-  if (req.cookies && req.cookies.token) {
-    token = req.cookies.token;
-  } else if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
-  ) {
-    token = req.headers.authorization.split(' ')[1];
-  }
-
-  if (!token) {
-    req.user = null;
-    return next();
-  }
+const protect = asyncHandler(async (req, res, next) => {
+  const token = readToken(req);
+  if (!token) throw AppError.unauthorized('Sign in to continue');
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id);
-  } catch {
-    req.user = null;
+    req.user = await resolveUser(token);
+  } catch (error) {
+    if (error.isOperational) throw error;
+    throw AppError.unauthorized('Your session has expired. Please sign in again.');
   }
 
   next();
+});
+
+const optionalProtect = asyncHandler(async (req, res, next) => {
+  const token = readToken(req);
+  req.user = null;
+
+  if (token) {
+    try {
+      req.user = await resolveUser(token);
+    } catch {
+      req.user = null;
+    }
+  }
+
+  next();
+});
+
+const staffOnly = (req, res, next) => {
+  if (!req.user || req.user.role === 'guest') {
+    return next(AppError.forbidden('Staff access required'));
+  }
+  next();
 };
 
-module.exports = { protect, optionalProtect };
+module.exports = { protect, optionalProtect, staffOnly, readToken };

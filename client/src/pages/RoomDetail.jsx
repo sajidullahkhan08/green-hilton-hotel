@@ -1,129 +1,363 @@
-import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { FiUsers, FiCalendar, FiCheck } from 'react-icons/fi';
-import API from '../api';
-import { useAuth } from '../context/AuthContext';
-import toast from 'react-hot-toast';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import API, { getErrorMessage } from '../api';
+import usePageTitle from '../hooks/usePageTitle';
+import { addDaysInput, formatDateRange, formatMoney, todayInput } from '../utils/format';
+import EmptyState from '../components/ui/EmptyState';
+import Field from '../components/ui/Field';
+import Icon from '../components/ui/Icon';
+import ImagePlate from '../components/ui/ImagePlate';
+import Lightbox from '../components/ui/Lightbox';
+import PageLoader from '../components/ui/Loader';
+import Reveal from '../components/ui/Reveal';
 
 export default function RoomDetail() {
   const { id } = useParams();
-  const { user } = useAuth();
-  const navigate = useNavigate();
   const [room, setRoom] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [checkIn, setCheckIn] = useState('');
-  const [checkOut, setCheckOut] = useState('');
-  const [guests, setGuests] = useState(1);
+  const [error, setError] = useState('');
+  const [activeImage, setActiveImage] = useState(0);
+  const [lightbox, setLightbox] = useState(false);
+  const [dates, setDates] = useState({
+    checkIn: addDaysInput(7),
+    checkOut: addDaysInput(9),
+    guests: '2',
+  });
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState(null);
+  const [checkError, setCheckError] = useState('');
+
+  usePageTitle(room?.name || 'Room');
 
   useEffect(() => {
-    const fetchRoom = async () => {
+    let cancelled = false;
+
+    const load = async () => {
+      setLoading(true);
+      setError('');
       try {
         const { data } = await API.get(`/rooms/${id}`);
-        setRoom(data.data);
-      } catch (err) {
-        console.error(err);
+        if (!cancelled) {
+          setRoom(data.data);
+          setDates((current) => ({ ...current, guests: String(Math.min(2, data.data.capacity || 2)) }));
+        }
+      } catch (requestError) {
+        if (!cancelled) setError(getErrorMessage(requestError, 'That room could not be found.'));
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setLoading(false);
     };
-    fetchRoom();
+
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
-  const calculateTotal = () => {
-    if (!checkIn || !checkOut || !room) return 0;
-    const days = Math.max(1, Math.ceil((new Date(checkOut) - new Date(checkIn)) / (1000 * 60 * 60 * 24)));
-    return days * room.price;
-  };
+  if (loading) return <PageLoader label="Opening the room" />;
 
-  const handleBooking = () => {
-    if (!checkIn || !checkOut) {
-      return toast.error('Please select check-in and check-out dates');
+  if (error || !room) {
+    return (
+      <section className="section">
+        <div className="shell">
+          <EmptyState
+            eyebrow="Not in the register"
+            title="That room could not be found."
+            action={
+              <Link to="/rooms" className="btn btn--pine">
+                See all rooms
+              </Link>
+            }
+          >
+            {error || 'It may have been renamed. The rest of the house is still here.'}
+          </EmptyState>
+        </div>
+      </section>
+    );
+  }
+
+  const images = room.images || [];
+  const quote = check?.quote;
+
+  const runCheck = async (event) => {
+    event.preventDefault();
+    setChecking(true);
+    setCheck(null);
+    setCheckError('');
+    try {
+      const { data } = await API.get('/availability', {
+        params: { room: room._id, checkIn: dates.checkIn, checkOut: dates.checkOut, guests: dates.guests },
+      });
+      setCheck(data);
+    } catch (requestError) {
+      setCheckError(getErrorMessage(requestError));
+    } finally {
+      setChecking(false);
     }
-    const total = calculateTotal();
-    navigate(`/booking?room=${room._id}&type=${room.type}&checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}&total=${total}`);
   };
 
-  if (loading) return <div className="spinner-overlay" style={{ minHeight: '60vh' }}><div className="spinner" /></div>;
-  if (!room) return <div style={{ textAlign: 'center', padding: '4rem' }}><h2>Not found</h2></div>;
+  const bookingLink = () => {
+    const query = new URLSearchParams({
+      room: room._id,
+      checkIn: dates.checkIn,
+      checkOut: dates.checkOut,
+      guests: dates.guests,
+    });
+    return `/booking?${query.toString()}`;
+  };
 
   return (
-    <div className="room-detail animate-fade-in">
-      <img
-        src={room.images?.[0]?.url || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1000'}
-        alt={room.name}
-        className="room-detail-image"
-      />
-
-      {room.images?.length > 1 && (
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem', overflowX: 'auto' }}>
-          {room.images.map((img, i) => (
-            <img key={i} src={img.url} alt="" style={{ width: 120, height: 80, objectFit: 'cover', borderRadius: 'var(--radius-md)', cursor: 'pointer' }} />
-          ))}
-        </div>
-      )}
-
-      <div className="room-detail-info">
-        <div>
-          <h1>{room.name}</h1>
-          <div className="room-meta" style={{ marginBottom: '1.5rem', fontSize: '1rem' }}>
-            <span><FiUsers /> Up to {room.capacity} guests</span>
-            {room.roomNumber && <span style={{ color: 'var(--gray-500)' }}>#{room.roomNumber}</span>}
-          </div>
-          <p style={{ lineHeight: 1.8, marginBottom: '2rem', color: 'var(--text-secondary)', fontSize: '1.05rem' }}>
-            {room.description}
-          </p>
-
-          <h3 style={{ marginBottom: '1rem' }}>Amenities</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem', marginBottom: '2rem' }}>
-            {room.amenities?.map((a, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--gray-600)' }}>
-                <FiCheck style={{ color: 'var(--primary-500)' }} /> {a}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="booking-sidebar">
-          <div className="card-price" style={{ marginBottom: '1.5rem', fontSize: '2rem' }}>
-            PKR {room.price?.toLocaleString()} <span>/ night</span>
-          </div>
-
-          <div className="form-group">
-            <label><FiCalendar /> Check-in</label>
-            <input type="date" className="form-control" value={checkIn} onChange={e => setCheckIn(e.target.value)} min={new Date().toISOString().split('T')[0]} />
-          </div>
-
-          <div className="form-group">
-            <label><FiCalendar /> Check-out</label>
-            <input type="date" className="form-control" value={checkOut} onChange={e => setCheckOut(e.target.value)} min={checkIn || new Date().toISOString().split('T')[0]} />
-          </div>
-
-          <div className="form-group">
-            <label><FiUsers /> Guests</label>
-            <select className="form-control" value={guests} onChange={e => setGuests(e.target.value)}>
-              {Array.from({ length: room.capacity }, (_, i) => (
-                <option key={i + 1} value={i + 1}>{i + 1} Guest{i > 0 ? 's' : ''}</option>
-              ))}
-            </select>
-          </div>
-
-          {calculateTotal() > 0 && (
-            <div className="price-summary-box">
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Total</span>
-                <strong style={{ color: 'var(--text-primary)' }}>PKR {calculateTotal().toLocaleString()}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-pink)' }}>
-                <span>Deposit (25%)</span>
-                <strong>PKR {Math.ceil(calculateTotal() * 0.25).toLocaleString()}</strong>
-              </div>
-            </div>
-          )}
-
-          <button className="btn btn-primary" style={{ width: '100%' }} onClick={handleBooking}>
-            Book Now
-          </button>
-        </div>
+    <>
+      <div className="shell">
+        <nav className="breadcrumb" aria-label="Breadcrumb">
+          <Link to="/">The house</Link>
+          <span className="breadcrumb__sep">/</span>
+          <Link to="/rooms">Rooms</Link>
+          <span className="breadcrumb__sep">/</span>
+          <span aria-current="page">{room.name}</span>
+        </nav>
       </div>
-    </div>
+
+      <section className="detail">
+        <div className="shell">
+          <div className="detail__grid">
+            <div>
+              <div className="detail-head">
+                <div>
+                  <p className="eyebrow">{room.roomNumber ? `Room ${room.roomNumber}` : 'The house'}</p>
+                  <h1>{room.name}</h1>
+                  <div className="detail-head__meta">
+                    <span className="badge">
+                      <Icon name="users" size={12} /> Sleeps {room.capacity}
+                    </span>
+                    <span className="badge">
+                      <Icon name="bed" size={12} /> {formatMoney(room.price)} / night
+                    </span>
+                    <span className={`badge badge--${room.isAvailable ? 'confirmed' : 'cancelled'}`}>
+                      <span className="badge__dot" /> {room.isAvailable ? 'Taking bookings' : 'Closed'}
+                    </span>
+                  </div>
+                </div>
+                <Link to={bookingLink()} className="btn btn--signal">
+                  Reserve these dates <Icon name="arrowRight" />
+                </Link>
+              </div>
+
+              {images.length ? (
+                <div className="gallery">
+                  <div className="gallery__main">
+                    <img
+                      src={images[activeImage]?.url}
+                      alt={images[activeImage]?.alt || room.name}
+                      loading="eager"
+                    />
+                    <button
+                      type="button"
+                      className="gallery__main-button"
+                      onClick={() => setLightbox(true)}
+                      aria-label="Open photo viewer"
+                    />
+                    <span className="gallery__count">
+                      Plate {String(activeImage + 1).padStart(2, '0')} / {String(images.length).padStart(2, '0')}
+                    </span>
+                  </div>
+                  {images.length > 1 && (
+                    <div className="gallery__thumbs">
+                      {images.map((image, index) => (
+                        <button
+                          type="button"
+                          key={image.url}
+                          className="gallery__thumb"
+                          aria-current={index === activeImage}
+                          aria-label={`Show photo ${index + 1}`}
+                          onClick={() => setActiveImage(index)}
+                        >
+                          <img src={image.url} alt={image.alt || `${room.name} photo ${index + 1}`} loading="lazy" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <ImagePlate
+                  ratio="wide"
+                  fallbackLabel={`${room.name} · field plate`}
+                />
+              )}
+
+              <div className="detail-facts">
+                <div>
+                  <span className="detail-fact__label">Sleeps</span>
+                  <span className="detail-fact__value num">{room.capacity}</span>
+                </div>
+                <div>
+                  <span className="detail-fact__label">Rate</span>
+                  <span className="detail-fact__value num">{formatMoney(room.price)}</span>
+                </div>
+                <div>
+                  <span className="detail-fact__label">Room</span>
+                  <span className="detail-fact__value num">{room.roomNumber || '—'}</span>
+                </div>
+                <div>
+                  <span className="detail-fact__label">Breakfast</span>
+                  <span className="detail-fact__value">Included</span>
+                </div>
+              </div>
+
+              <Reveal className="detail-section">
+                <h2>About this room</h2>
+                <div className="prose">
+                  <p>{room.description}</p>
+                </div>
+              </Reveal>
+
+              {!!room.amenities?.length && (
+                <div className="detail-section">
+                  <h2>In the room</h2>
+                  <ul className="amenity-grid">
+                    {room.amenities.map((amenity) => (
+                      <li className="amenity" key={amenity}>
+                        {amenity}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {!!room.bookedRanges?.length && (
+                <div className="detail-section">
+                  <h2>Already reserved</h2>
+                  <div className="notice">
+                    <Icon name="calendar" />
+                    <span>
+                      The room is taken on these dates:{' '}
+                      {room.bookedRanges
+                        .slice(0, 4)
+                        .map((range) => formatDateRange(range.checkIn, range.checkOut))
+                        .join(' · ')}
+                      . Choose other dates in the panel to check availability.
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <aside className="detail-aside" aria-label="Check availability">
+              <div className="booking-panel">
+                <div className="booking-panel__head">
+                  <span className="booking-panel__price">
+                    {formatMoney(room.price)}
+                    <br />
+                    <span>per night</span>
+                  </span>
+                  <span className="plaque plaque--signal">25% deposit</span>
+                </div>
+
+                <form className="booking-panel__form" onSubmit={runCheck}>
+                  <div className="booking-panel__row">
+                    <Field label="Arrive" htmlFor="detail-checkin">
+                      <input
+                        id="detail-checkin"
+                        className="field__control"
+                        type="date"
+                        min={todayInput()}
+                        value={dates.checkIn}
+                        onChange={(event) => setDates((current) => ({ ...current, checkIn: event.target.value }))}
+                      />
+                    </Field>
+                    <Field label="Depart" htmlFor="detail-checkout">
+                      <input
+                        id="detail-checkout"
+                        className="field__control"
+                        type="date"
+                        min={dates.checkIn}
+                        value={dates.checkOut}
+                        onChange={(event) => setDates((current) => ({ ...current, checkOut: event.target.value }))}
+                      />
+                    </Field>
+                  </div>
+                  <Field label="Guests" htmlFor="detail-guests">
+                    <select
+                      id="detail-guests"
+                      className="field__control"
+                      value={dates.guests}
+                      onChange={(event) => setDates((current) => ({ ...current, guests: event.target.value }))}
+                    >
+                      {Array.from({ length: Math.min(room.capacity, 6) }, (_, index) => index + 1).map((count) => (
+                        <option key={count} value={count}>
+                          {count} {count === 1 ? 'guest' : 'guests'}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+
+                  <button type="submit" className="btn btn--pine btn--block" disabled={checking}>
+                    {checking ? 'Checking…' : 'Check these dates'}
+                  </button>
+
+                  {checkError && (
+                    <p className="field__error" role="alert">
+                      {checkError}
+                    </p>
+                  )}
+
+                  {check && (
+                    <div className={`check-result ${check.available ? 'check-result--ok' : 'check-result--no'}`}>
+                      {check.available ? (
+                        <>
+                          <strong>Available.</strong>
+                          <br />
+                          {quote.nights} night{quote.nights === 1 ? '' : 's'} · total {formatMoney(quote.totalPrice)}
+                          <br />
+                          Deposit {formatMoney(quote.depositAmount)} to hold.
+                        </>
+                      ) : (
+                        check.reason || 'Those dates are not available.'
+                      )}
+                    </div>
+                  )}
+                </form>
+
+                <Link
+                  to={bookingLink()}
+                  className={`btn ${check?.available ? 'btn--signal' : 'btn--ghost'} btn--block`}
+                  style={{ marginTop: '0.9rem' }}
+                >
+                  Continue to booking
+                </Link>
+                <p className="booking-panel__fine">
+                  No card details are taken here. You send a deposit receipt with the request and we
+                  verify it by hand before confirming.
+                </p>
+              </div>
+
+              <div className="notice" style={{ marginTop: '0.9rem' }}>
+                <Icon name="phone" />
+                <span>
+                  Prefer to speak to someone? Call the desk on{' '}
+                  <a className="text-link" href="tel:03481093662">
+                    0348 109 3662
+                  </a>
+                  .
+                </span>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      {lightbox && images.length > 0 && (
+        <Lightbox
+          images={images.map((image) => ({
+            url: image.url,
+            alt: image.alt,
+            caption: image.alt || room.name,
+          }))}
+          index={activeImage}
+          onIndexChange={setActiveImage}
+          onClose={() => setLightbox(false)}
+        />
+      )}
+    </>
   );
 }

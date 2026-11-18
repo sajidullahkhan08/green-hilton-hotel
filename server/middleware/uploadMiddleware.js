@@ -1,41 +1,27 @@
 const multer = require('multer');
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
-const cloudinary = require('../config/cloudinary');
+const AppError = require('../utils/AppError');
+const { env } = require('../config/env');
 
-// Create upload middleware for different folders
-const createUploader = (folder) => {
-  const storage = new CloudinaryStorage({
-    cloudinary: cloudinary,
-    params: {
-      folder: `green-hilton-hotel/${folder}`,
-      allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-      transformation: [{ width: 1200, height: 800, crop: 'limit' }],
-    },
-  });
+const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
 
-  return multer({
-    storage,
-    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
-  });
+const imageFilter = (req, file, cb) => {
+  if (!ALLOWED_MIME.has(file.mimetype)) {
+    return cb(AppError.badRequest('Only JPG, PNG, WebP or AVIF images are accepted'));
+  }
+  cb(null, true);
 };
 
-// Memory storage for when Cloudinary is not configured
-const memoryStorage = multer.memoryStorage();
-const memoryUpload = multer({
-  storage: memoryStorage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: env.uploads.maxBytes, files: env.uploads.maxImages },
+  fileFilter: imageFilter,
 });
 
-const galleryUpload = createUploader('hotel-gallery');
-const paymentUpload = createUploader('payment-proofs');
-const roomUpload = createUploader('rooms');
-const menuUpload = createUploader('menu');
-
 module.exports = {
-  galleryUpload,
-  paymentUpload,
-  roomUpload,
-  menuUpload,
-  memoryUpload,
-  createUploader,
+  imageUpload: upload,
+  galleryUpload: upload,
+  roomUpload: upload,
+  menuUpload: upload,
+  heroUpload: upload,
+  paymentUpload: upload,
 };

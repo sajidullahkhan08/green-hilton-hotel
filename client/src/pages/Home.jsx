@@ -1,316 +1,311 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  FiChevronLeft, FiChevronRight, FiArrowRight, FiMapPin,
-  FiUsers, FiStar, FiWifi, FiPhone, FiMail, FiChevronDown,
-  FiCamera, FiHeart, FiCoffee, FiSunrise,
-} from 'react-icons/fi';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import API from '../api';
+import usePageTitle from '../hooks/usePageTitle';
+import { addDaysInput, formatMoney, todayInput } from '../utils/format';
+import Field from '../components/ui/Field';
+import Icon from '../components/ui/Icon';
+import ImagePlate from '../components/ui/ImagePlate';
+import Plaque from '../components/ui/Plaque';
+import Reveal from '../components/ui/Reveal';
+import SectionHead from '../components/ui/SectionHead';
+import TopoField from '../components/ui/TopoField';
 
-const FALLBACK_HERO = [
-  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1800&q=85',
-  'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1800&q=85',
-  'https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?w=1800&q=85',
-];
-
-const AUTO_PLAY = 7000;
-
-const STATS = [
-  { value: '500+', label: 'Happy Guests', icon: <FiUsers /> },
-  { value: '4.9', label: 'Star Rating', icon: <FiStar /> },
-  { value: '6500ft', label: 'Altitude', icon: <FiSunrise /> },
-  { value: '24/7', label: 'Concierge', icon: <FiPhone /> },
-];
-
-const GALLERY_FALLBACK = [
-  { url: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80', label: 'Wedding Hall' },
-  { url: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=800&q=80', label: 'Mountain Views' },
-  { url: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&q=80', label: 'Restaurant' },
-  { url: 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=800&q=80', label: 'Rooms' },
-  { url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&q=80', label: 'Nature & Trails' },
-  { url: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=800&q=80', label: 'Shangla Forests' },
-];
-
-// Animated counter hook
-function useCounter(target, duration = 2000, started = false) {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    if (!started) return;
-    const isNum = !isNaN(parseFloat(target));
-    if (!isNum) { setCount(target); return; }
-    const end = parseFloat(target);
-    const step = end / (duration / 16);
-    let cur = 0;
-    const timer = setInterval(() => {
-      cur += step;
-      if (cur >= end) { setCount(target); clearInterval(timer); }
-      else setCount(target.includes('.') ? cur.toFixed(1) : Math.floor(cur).toString());
-    }, 16);
-    return () => clearInterval(timer);
-  }, [started]);
-  return count;
-}
-
-function StatCard({ stat, started }) {
-  const value = useCounter(stat.value, 2000, started);
-  return (
-    <div className="hl-stat-card">
-      <div className="hl-stat-icon">{stat.icon}</div>
-      <div className="hl-stat-value">{started ? value : '0'}</div>
-      <div className="hl-stat-label">{stat.label}</div>
-    </div>
-  );
-}
+const CATEGORY_LABELS = {
+  appetizers: 'To begin',
+  'main-course': 'From the fire',
+  bbq: 'Charcoal',
+  rice: 'Rice',
+  beverages: 'Tea & coolers',
+  desserts: 'Sweet',
+  'pakistani-specials': 'House specials',
+};
 
 export default function Home() {
-  const [heroSlides, setHeroSlides] = useState([]);
-  const [current, setCurrent]       = useState(0);
-  const [rooms, setRooms]           = useState([]);
-  const [gallery, setGallery]       = useState(GALLERY_FALLBACK);
-  const [statsVisible, setStatsVisible] = useState(false);
-  const statsRef = useRef(null);
+  usePageTitle('Shangla Top');
+  const navigate = useNavigate();
+  const [overview, setOverview] = useState(null);
+  const [rooms, setRooms] = useState([]);
+  const [hall, setHall] = useState(null);
+  const [menu, setMenu] = useState([]);
+  const [about, setAbout] = useState(null);
+  const [slide, setSlide] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [dates, setDates] = useState({
+    checkIn: addDaysInput(7),
+    checkOut: addDaysInput(9),
+    guests: '2',
+  });
 
-  /* ── Fetch data ── */
   useEffect(() => {
+    let cancelled = false;
+
     const load = async () => {
-      try {
-        const [heroRes, roomsRes, galleryRes] = await Promise.allSettled([
-          API.get('/hero-slides'),
-          API.get('/rooms'),
-          API.get('/gallery'),
-        ]);
-        if (heroRes.status === 'fulfilled' && heroRes.value.data.data?.length > 0) {
-          setHeroSlides(heroRes.value.data.data);
-        }
-        if (roomsRes.status === 'fulfilled') {
-          setRooms(roomsRes.value.data.data?.slice(0, 3) || []);
-        }
-        if (galleryRes.status === 'fulfilled' && galleryRes.value.data.data?.length > 0) {
-          const imgs = galleryRes.value.data.data.slice(0, 6).map(g => ({ url: g.imageUrl, label: g.caption || '' }));
-          if (imgs.length >= 3) setGallery(imgs);
-        }
-      } catch {}
+      const [overviewRes, roomsRes, hallRes, menuRes, aboutRes, slidesRes] = await Promise.allSettled([
+        API.get('/overview'),
+        API.get('/rooms'),
+        API.get('/hall'),
+        API.get('/menu'),
+        API.get('/content/about'),
+        API.get('/hero-slides'),
+      ]);
+
+      if (cancelled) return;
+
+      if (overviewRes.status === 'fulfilled') setOverview(overviewRes.value.data.data);
+      if (roomsRes.status === 'fulfilled') setRooms(roomsRes.value.data.data || []);
+      if (hallRes.status === 'fulfilled') setHall(hallRes.value.data.data);
+      if (menuRes.status === 'fulfilled') setMenu(menuRes.value.data.data || []);
+      if (aboutRes.status === 'fulfilled') setAbout(aboutRes.value.data.data?.content || null);
+      if (slidesRes.status === 'fulfilled') {
+        const withImage = (slidesRes.value.data.data || []).find((item) => item.imageUrl);
+        setSlide(withImage || null);
+      }
+      setLoading(false);
     };
+
     load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  /* ── Hero auto-play ── */
-  const heroImages = heroSlides.length > 0 ? heroSlides.map(s => s.imageUrl) : FALLBACK_HERO;
-  const nextSlide  = useCallback(() => setCurrent(p => (p + 1) % heroImages.length), [heroImages.length]);
-  const prevSlide  = () => setCurrent(p => (p - 1 + heroImages.length) % heroImages.length);
+  const featuredRooms = useMemo(() => rooms.slice(0, 3), [rooms]);
 
-  useEffect(() => {
-    if (heroImages.length <= 1) return;
-    const t = setInterval(nextSlide, AUTO_PLAY);
-    return () => clearInterval(t);
-  }, [nextSlide, heroImages.length]);
+  const featuredDishes = useMemo(() => {
+    const signature = menu.filter((item) => item.isSignature);
+    const rest = menu.filter((item) => !item.isSignature);
+    return [...signature, ...rest].slice(0, 6);
+  }, [menu]);
 
-  /* ── Stats IntersectionObserver ── */
-  useEffect(() => {
-    const el = statsRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setStatsVisible(true); obs.disconnect(); }
-    }, { threshold: 0.3 });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  const scrollDown = () => {
-    document.getElementById('overview')?.scrollIntoView({ behavior: 'smooth' });
+  const availability = (event) => {
+    event.preventDefault();
+    if (!dates.checkIn || !dates.checkOut) {
+      toast.error('Choose an arrival and a departure');
+      return;
+    }
+    if (new Date(dates.checkOut) <= new Date(dates.checkIn)) {
+      toast.error('Departure must be after arrival');
+      return;
+    }
+    const params = new URLSearchParams(dates);
+    navigate(`/booking?${params.toString()}`);
   };
 
+  const heroTitle = slide?.title;
+  const facts = [
+    { value: overview?.rooms != null ? String(overview.rooms).padStart(2, '0') : '04', label: 'Rooms in the house' },
+    { value: overview?.lowestRoomRate ? formatMoney(overview.lowestRoomRate) : 'PKR 11,500', label: 'Lowest room, per night' },
+    { value: overview?.hall?.capacity || '500', label: 'Guests in The Ridge Hall' },
+    { value: '6,500 ft', label: 'Above the sea' },
+  ];
+
   return (
-    <div className="hl-home">
-
-      {/* ════════════════════════════════════════
-          HERO — Full viewport, cinematic
-          ════════════════════════════════════════ */}
-      <section className="hl-hero">
-        {/* Background slides */}
-        <div className="hl-hero-slides">
-          {heroImages.map((img, i) => (
-            <div
-              key={i}
-              className={`hl-hero-slide${i === current ? ' active' : ''}`}
-              style={{ backgroundImage: `url('${img}')` }}
-            />
-          ))}
+    <>
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="topofield hero__topo" aria-hidden="true">
+          <TopoField />
         </div>
-
-        {/* Multi-layer overlay: dark bottom, green tint */}
-        <div className="hl-hero-overlay" />
-
-        {/* Content */}
-        <div className="hl-hero-body">
-          <div className="hl-hero-tag">
-            <FiMapPin size={13} />
-            Shangla Top, KPK, Pakistan · 6,500 ft
-          </div>
-          <h1 className="hl-hero-title">
-            Where the Mountains<br />
-            <span className="hl-hero-accent">Meet Luxury</span>
-          </h1>
-          <p className="hl-hero-sub">
-            Nestled at the peak of Shangla Top — breathe pine-scented air,
-            wake to mist-draped valleys, and experience Pashtun hospitality
-            like never before.
-          </p>
-          <div className="hl-hero-actions">
-            <Link to="/booking" className="hl-btn-primary">
-              Book Your Escape
-              <FiArrowRight size={16} />
-            </Link>
-            <Link to="/rooms" className="hl-btn-ghost">
-              View Rooms
-            </Link>
-          </div>
-        </div>
-
-        {/* Slide controls */}
-        {heroImages.length > 1 && (
+        {slide?.imageUrl && (
           <>
-            <button className="hl-hero-arrow left" onClick={prevSlide} aria-label="Previous"><FiChevronLeft /></button>
-            <button className="hl-hero-arrow right" onClick={nextSlide} aria-label="Next"><FiChevronRight /></button>
-            <div className="hl-hero-dots">
-              {heroImages.map((_, i) => (
-                <button key={i} className={`hl-hero-dot${i === current ? ' active' : ''}`} onClick={() => setCurrent(i)} />
-              ))}
+            <div className="hero__media">
+              <img src={slide.imageUrl} alt={slide.caption || 'The ridge at Shangla Top'} fetchPriority="high" />
             </div>
+            <div className="hero__scrim" aria-hidden="true" />
           </>
         )}
 
-        {/* Scroll indicator */}
-        <button className="hl-scroll-hint" onClick={scrollDown} aria-label="Scroll down">
-          <FiChevronDown size={22} />
-        </button>
+        <div className="shell">
+          <div className="hero__inner">
+            <div className="hero__copy">
+              <p className="eyebrow hero__eyebrow">{slide?.eyebrow || 'Shangla Top · Khyber Pakhtunkhwa'}</p>
+              <h1 className="hero__title" id="hero-title">
+                {heroTitle || (
+                  <>
+                    A stone house <em>above the valley.</em>
+                  </>
+                )}
+              </h1>
+              <p className="hero__lead">
+                {slide?.subtitle ||
+                  'Four rooms, a ridge-facing hall, and a kitchen that cooks what the valley gives. Six thousand five hundred feet above the sea, where the Karakoram foothills turn to pine.'}
+              </p>
+              <div className="hero__actions">
+                <Link to="/booking" className="btn btn--signal btn--lg">
+                  Book a stay <Icon name="arrowRight" />
+                </Link>
+                <Link to="/rooms" className="btn btn--on-dark btn--lg">
+                  See the rooms
+                </Link>
+              </div>
+            </div>
+
+            <div className="hero__side">
+              <Plaque tone="dark" />
+              <p>The house faces the ridgeline. Breakfast is served when the light arrives.</p>
+              <span className="hero__vertical" aria-hidden="true">
+                Field guide · Shangla Top · No. 01
+              </span>
+            </div>
+          </div>
+
+          <div className="hero__availability">
+            <div className="availability">
+              <div className="availability__head">
+                <span className="availability__title">Check the house</span>
+                <span className="availability__note">Rates include breakfast · 25% deposit</span>
+              </div>
+              <form className="availability__form" onSubmit={availability}>
+                <Field label="Arrive" htmlFor="home-checkin">
+                  <input
+                    id="home-checkin"
+                    className="field__control"
+                    type="date"
+                    min={todayInput()}
+                    value={dates.checkIn}
+                    onChange={(event) => {
+                      const checkIn = event.target.value;
+                      setDates((current) => ({
+                        ...current,
+                        checkIn,
+                        checkOut: current.checkOut <= checkIn ? addDaysInput(1) : current.checkOut,
+                      }));
+                    }}
+                  />
+                </Field>
+                <Field label="Depart" htmlFor="home-checkout">
+                  <input
+                    id="home-checkout"
+                    className="field__control"
+                    type="date"
+                    min={dates.checkIn || todayInput()}
+                    value={dates.checkOut}
+                    onChange={(event) => setDates((current) => ({ ...current, checkOut: event.target.value }))}
+                  />
+                </Field>
+                <Field label="Guests" htmlFor="home-guests">
+                  <select
+                    id="home-guests"
+                    className="field__control"
+                    value={dates.guests}
+                    onChange={(event) => setDates((current) => ({ ...current, guests: event.target.value }))}
+                  >
+                    {[1, 2, 3, 4, 5, 6].map((count) => (
+                      <option key={count} value={count}>
+                        {count} {count === 1 ? 'guest' : 'guests'}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <button type="submit" className="btn btn--pine">
+                  Check dates <Icon name="arrowRight" />
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
       </section>
 
-      {/* ════════════════════════════════════════
-          STATS BAR
-          ════════════════════════════════════════ */}
-      <div className="hl-stats-bar" ref={statsRef}>
-        <div className="hl-container">
-          <div className="hl-stats-grid">
-            {STATS.map((s, i) => (
-              <StatCard key={i} stat={s} started={statsVisible} />
+      <section className="section--tight" aria-label="The house in numbers">
+        <div className="shell">
+          <div className="facts">
+            {facts.map((fact) => (
+              <div className="fact" key={fact.label}>
+                <span className="fact__value num">{fact.value}</span>
+                <span className="fact__label">{fact.label}</span>
+              </div>
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* ════════════════════════════════════════
-          NATURE / EXPERIENCE STRIP
-          ════════════════════════════════════════ */}
-      <section id="overview" className="hl-nature-section">
-        <div className="hl-container">
-          <div className="hl-nature-grid">
-            <div className="hl-nature-text">
-              <span className="hl-eyebrow">The Green Hilton Experience</span>
-              <h2>More Than a Hotel —<br />A Mountain Sanctuary</h2>
+      <section className="section home-intro">
+        <div className="shell">
+          <Reveal className="intro">
+            <div className="intro__aside">
+              <p className="eyebrow">{about?.eyebrow || 'The property'}</p>
+              <h2 className="display-2">{about?.title || 'A mountain house at Shangla Top'}</h2>
               <p>
-                Perched 6,500 feet above sea level, Green Hilton Hotel sits
-                amid ancient pine forests and cascading mists of Shangla Top.
-                Every morning greets you with panoramic Himalayan views;
-                every evening wraps you in the warmth of traditional Pashtun culture.
+                Built by local masons in dressed stone. No piped music, no screens in the dining
+                room, one rate card and deposits verified by hand.
               </p>
-              <ul className="hl-nature-list">
-                {[
-                  'Panoramic Himalayan skyline from every room',
-                  'Guided treks through pine & cedar forests',
-                  'Authentic Peshawari cuisine — farm to table',
-                  'Stargazing at 6,500 ft — no light pollution',
-                  '100% clean mountain spring water',
-                ].map((item, i) => (
-                  <li key={i} className="hl-nature-item">
-                    <span className="hl-check" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <Link to="/about" className="hl-link-arrow">
-                Our Story <FiArrowRight size={14} />
-              </Link>
+              <div style={{ marginTop: '1.5rem' }}>
+                <Link to="/about" className="link-arrow">
+                  Read the field notes <Icon name="arrowRight" />
+                </Link>
+              </div>
             </div>
-            <div className="hl-nature-mosaic">
-              <div className="hl-mosaic-tall" style={{ backgroundImage: `url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=700&q=80')` }} />
-              <div className="hl-mosaic-short" style={{ backgroundImage: `url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80')` }} />
-              <div className="hl-mosaic-short" style={{ backgroundImage: `url('https://images.unsplash.com/photo-1501854140801-50d01698950b?w=700&q=80')` }} />
+            <div className="intro__body">
+              {(about?.paragraphs?.length
+                ? about.paragraphs
+                : [
+                    'Green Hilton Hotel sits where the Karakoram foothills soften into pine forest — six thousand five hundred feet above the sea, with the Swat valley falling away below.',
+                    'The building was raised by local masons in dressed stone. Rooms face the ridgeline; the wedding hall opens to the same view. Breakfast is served when the light arrives.',
+                  ]
+              ).map((paragraph, index) => (
+                <p className={index === 0 ? 'lead' : 'lead'} key={paragraph.slice(0, 32)}>
+                  {paragraph}
+                </p>
+              ))}
+              <Plaque className="plaque--signal" />
             </div>
-          </div>
+          </Reveal>
         </div>
       </section>
 
-      {/* ════════════════════════════════════════
-          ROOMS PREVIEW
-          ════════════════════════════════════════ */}
-      <section className="hl-rooms-section">
-        <div className="hl-container">
-          <div className="hl-section-head">
-            <div>
-              <span className="hl-eyebrow">Accommodation</span>
-              <h2>Rooms with a <span className="hl-gradient-text">View</span></h2>
-            </div>
-            <Link to="/rooms" className="hl-link-arrow">
-              All Rooms <FiArrowRight size={14} />
-            </Link>
-          </div>
-
-          {rooms.length > 0 ? (
-            <div className="hl-rooms-grid">
-              {rooms.map((room, i) => (
-                <Link to={`/rooms/${room._id}`} key={room._id} className="hl-room-card" style={{ animationDelay: `${i * 0.1}s` }}>
-                  <div className="hl-room-img-wrap">
-                    <img
-                      src={room.images?.[0]?.url || `https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=700&q=80`}
-                      alt={room.name}
-                      className="hl-room-img"
-                    />
-                    <div className="hl-room-price-badge">
-                      PKR {room.price?.toLocaleString()}<span>/night</span>
-                    </div>
-                  </div>
-                  <div className="hl-room-body">
-                    <div className="hl-room-meta">
-                      <span><FiUsers size={13} /> {room.capacity} guests</span>
-                      {room.roomNumber && <span>Room {room.roomNumber}</span>}
-                    </div>
-                    <h3 className="hl-room-name">{room.name}</h3>
-                    <p className="hl-room-desc">{room.description?.slice(0, 90)}…</p>
-                    <div className="hl-room-amenities">
-                      {room.amenities?.slice(0, 4).map((a, j) => (
-                        <span key={j} className="hl-amenity-tag"><FiWifi size={11} /> {a}</span>
-                      ))}
-                    </div>
-                    <div className="hl-room-cta">
-                      View Details <FiArrowRight size={13} />
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
+      <section className="section section--flush-top" aria-labelledby="rooms-title">
+        <div className="shell">
+          <SectionHead
+            eyebrow="Rooms & rates"
+            title="Four ways to sleep up here."
+            titleId="rooms-title"
+            lead="Each room faces the ridge or the garden. All rates include breakfast, hot water and a fire when the cold comes in."
+            aside={
+              <Link to="/rooms" className="link-arrow">
+                All rooms <Icon name="arrowRight" />
+              </Link>
+            }
+          />
+          {loading ? (
+            <div className="loading-block">Reading the register…</div>
           ) : (
-            /* Fallback cards if API returns empty */
-            <div className="hl-rooms-grid">
-              {[
-                { name: 'Deluxe Mountain View Room', price: 8000, cap: 2, img: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=700', desc: 'Panoramic mountain views, king bed, private balcony.', amenities: ['WiFi', 'AC', 'TV', 'Balcony'] },
-                { name: 'Family Suite', price: 15000, cap: 6, img: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=700', desc: 'Two bedrooms, living room, kitchen — perfect for families.', amenities: ['WiFi', 'Kitchen', 'AC', 'Mountain View'] },
-                { name: 'Economy Single Room', price: 3000, cap: 1, img: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=700', desc: 'Cozy and comfortable for the solo mountain explorer.', amenities: ['WiFi', 'Breakfast', 'Hot Water'] },
-              ].map((r, i) => (
-                <Link to="/rooms" key={i} className="hl-room-card" style={{ animationDelay: `${i * 0.1}s` }}>
-                  <div className="hl-room-img-wrap">
-                    <img src={r.img} alt={r.name} className="hl-room-img" />
-                    <div className="hl-room-price-badge">PKR {r.price.toLocaleString()}<span>/night</span></div>
-                  </div>
-                  <div className="hl-room-body">
-                    <div className="hl-room-meta"><span><FiUsers size={13} /> {r.cap} guests</span></div>
-                    <h3 className="hl-room-name">{r.name}</h3>
-                    <p className="hl-room-desc">{r.desc}</p>
-                    <div className="hl-room-amenities">
-                      {r.amenities.map((a, j) => <span key={j} className="hl-amenity-tag">{a}</span>)}
-                    </div>
-                    <div className="hl-room-cta">View Details <FiArrowRight size={13} /></div>
-                  </div>
+            <div className="ledger">
+              <div className="ledger__head" aria-hidden="true">
+                <span>No.</span>
+                <span>Plate</span>
+                <span>Room</span>
+                <span>Sleeps</span>
+                <span>Rate / night</span>
+                <span />
+              </div>
+              {featuredRooms.map((room, index) => (
+                <Link to={`/rooms/${room._id}`} className="ledger__row" key={room._id}>
+                  <span className="ledger__index">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="ledger__media">
+                    {room.images?.[0]?.url ? (
+                      <img src={room.images[0].url} alt={room.images[0].alt || room.name} loading="lazy" />
+                    ) : (
+                      <TopoField />
+                    )}
+                  </span>
+                  <span>
+                    <span className="ledger__name">
+                      {room.name}
+                      {room.roomNumber && <span className="ledger__number">Room {room.roomNumber}</span>}
+                    </span>
+                    <span className="ledger__desc">{room.description}</span>
+                  </span>
+                  <span className="ledger__capacity">
+                    <Icon name="users" size={13} /> {room.capacity} guests
+                  </span>
+                  <span className="ledger__price">
+                    {formatMoney(room.price)}
+                    <span>per night</span>
+                  </span>
+                  <span className="ledger__arrow" aria-hidden="true">
+                    <Icon name="arrowRight" />
+                  </span>
                 </Link>
               ))}
             </div>
@@ -318,168 +313,126 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ════════════════════════════════════════
-          FULL-BLEED MOUNTAIN QUOTE BANNER
-          ════════════════════════════════════════ */}
-      <section className="hl-quote-banner">
-        <div className="hl-quote-overlay" />
-        <div className="hl-container hl-quote-body">
-          <blockquote className="hl-quote-text">
-            "The mountains are calling — and Green Hilton answers with open arms,
-            warm hospitality, and views that stop time."
-          </blockquote>
-          <p className="hl-quote-attr">Shangla Top, 6,500 ft · KPK, Pakistan</p>
+      <section className="section hall-band" aria-labelledby="hall-title">
+        <div className="topofield hall-band__topo" aria-hidden="true">
+          <TopoField seedShift={1.4} />
         </div>
-      </section>
-
-      {/* ════════════════════════════════════════
-          SERVICES — 3 pillars
-          ════════════════════════════════════════ */}
-      <section className="hl-services-section">
-        <div className="hl-container">
-          <div className="hl-section-head centered">
-            <span className="hl-eyebrow">What We Offer</span>
-            <h2>Everything You Need<br /><span className="hl-gradient-text">Under One Roof</span></h2>
-          </div>
-          <div className="hl-pillars">
-            {[
-              {
-                img: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&q=80',
-                icon: <FiCoffee size={22} />,
-                title: 'Pashtun Restaurant',
-                desc: 'Savour authentic Chapli Kebabs, Karahi, and slow-cooked Pulao prepared with highland spices and mountain spring water. Dining as it was meant to be.',
-                link: '/restaurant',
-                cta: 'View Menu',
-              },
-              {
-                img: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80',
-                icon: <FiHeart size={22} />,
-                title: 'Grand Wedding Hall',
-                desc: 'Host up to 500 guests in our majestic hall with a backdrop of Shangla\'s peaks. Professional lighting, sound, catering — your perfect wedding moment.',
-                link: '/hall',
-                cta: 'Hall Details',
-              },
-              {
-                img: 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=800&q=80',
-                icon: <FiSunrise size={22} />,
-                title: 'Mountain Experiences',
-                desc: 'Guided pine-forest treks, sunset viewpoints, nature photography trails, and cultural village visits. The mountains are yours to explore.',
-                link: '/about',
-                cta: 'Learn More',
-              },
-            ].map((p, i) => (
-              <div key={i} className="hl-pillar-card">
-                <div className="hl-pillar-img-wrap">
-                  <img src={p.img} alt={p.title} />
-                  <div className="hl-pillar-icon-badge">{p.icon}</div>
-                </div>
-                <div className="hl-pillar-body">
-                  <h3>{p.title}</h3>
-                  <p>{p.desc}</p>
-                  <Link to={p.link} className="hl-link-arrow">
-                    {p.cta} <FiArrowRight size={13} />
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════
-          GALLERY MOSAIC
-          ════════════════════════════════════════ */}
-      <section className="hl-gallery-section">
-        <div className="hl-container">
-          <div className="hl-section-head">
-            <div>
-              <span className="hl-eyebrow">Gallery</span>
-              <h2>Through the <span className="hl-gradient-text">Lens</span></h2>
+        <div className="shell hall-band__grid">
+          <Reveal className="hall-band__copy">
+            <p className="eyebrow">The hall</p>
+            <h2 id="hall-title">The Ridge Hall, open to the same view.</h2>
+            <p>
+              {hall?.description ||
+                'A long stone hall with a north-facing glass wall onto the ridge. Seats five hundred for dinner, or three hundred around a dance floor. Sound, lighting and a catering kitchen are part of the room.'}
+            </p>
+            <div className="hall-band__figure">
+              <span className="hall-band__big num">{hall?.capacity || 500}</span>
+              <span className="hall-band__big-label">Guests at dinner · one event per day</span>
             </div>
-            <Link to="/gallery" className="hl-link-arrow">
-              Full Gallery <FiArrowRight size={14} />
-            </Link>
-          </div>
-          <div className="hl-gallery-mosaic">
-            {gallery.slice(0, 6).map((img, i) => (
-              <div
-                key={i}
-                className={`hl-gallery-item hl-gallery-item-${i}`}
-              >
-                <img src={img.url} alt={img.label || `gallery-${i}`} />
-                {img.label && <div className="hl-gallery-label">{img.label}</div>}
-                <div className="hl-gallery-hover"><FiCamera size={28} /></div>
-              </div>
-            ))}
-          </div>
-          <div style={{ textAlign: 'center', marginTop: '2rem' }}>
-            <Link to="/gallery" className="hl-btn-outline">
-              <FiCamera size={15} /> Explore Full Gallery
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════
-          BOOKING CTA — Full bleed
-          ════════════════════════════════════════ */}
-      <section className="hl-cta-section">
-        <div className="hl-cta-bg" style={{ backgroundImage: `url('https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?w=1800&q=80')` }} />
-        <div className="hl-cta-overlay" />
-        <div className="hl-container hl-cta-body">
-          <span className="hl-eyebrow hl-eyebrow-light">Limited Rooms Available</span>
-          <h2 className="hl-cta-title">Ready for a Mountain Escape?</h2>
-          <p className="hl-cta-sub">
-            No account needed. Just tell us your dates and we'll handle the rest.
-            Secure your stay with just a 25% deposit.
-          </p>
-          <div className="hl-cta-actions">
-            <Link to="/booking" className="hl-btn-white">
-              Reserve Your Room <FiArrowRight size={16} />
-            </Link>
-            <a href="tel:03481093662" className="hl-btn-ghost-white">
-              <FiPhone size={15} /> Call Us: 03481093662
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════
-          LOCATION & CONTACT STRIP
-          ════════════════════════════════════════ */}
-      <section className="hl-contact-strip">
-        <div className="hl-container">
-          <div className="hl-contact-grid">
-            <div className="hl-contact-card">
-              <div className="hl-contact-icon"><FiMapPin /></div>
-              <h4>Find Us</h4>
-              <p>Main Road, Shangla Top,<br />District Shangla, KPK, Pakistan</p>
-              <p className="hl-contact-note">Via Alpuri–Shangla Road</p>
-            </div>
-            <div className="hl-contact-card">
-              <div className="hl-contact-icon"><FiPhone /></div>
-              <h4>Call / WhatsApp</h4>
-              <a href="tel:03481093662">03481093662</a>
-              <p className="hl-contact-note">Open 24 hours, 7 days</p>
-            </div>
-            <div className="hl-contact-card">
-              <div className="hl-contact-icon"><FiMail /></div>
-              <h4>Email</h4>
-              <a href="mailto:sajiidullahkhan0348@gmail.com">sajiidullahkhan0348@gmail.com</a>
-              <p className="hl-contact-note">We reply within a few hours</p>
-            </div>
-            <div className="hl-contact-card hl-contact-card-cta">
-              <FiHeart size={32} style={{ color: 'var(--accent-pink)', marginBottom: '0.75rem' }} />
-              <h4>Plan Your Trip</h4>
-              <p>Have questions? Send us an inquiry and our team will get back to you.</p>
-              <Link to="/contact" className="hl-btn-primary" style={{ marginTop: '1rem', fontSize: '0.9rem', padding: '0.65rem 1.5rem' }}>
-                Get in Touch
+            <div className="hall-band__actions">
+              <Link to="/hall" className="btn btn--signal">
+                See the hall <Icon name="arrowRight" />
+              </Link>
+              <Link to="/contact?type=hall" className="btn btn--on-dark">
+                Ask about a date
               </Link>
             </div>
+          </Reveal>
+          <Reveal className="hall-band__media" delay={120}>
+            <ImagePlate
+              src={hall?.images?.[0]?.url}
+              alt={hall?.name || 'The Ridge Hall'}
+              ratio="tall"
+              fallbackLabel="The Ridge Hall · field plate"
+            />
+            <div className="hall-band__details">
+              {hall?.price ? `${formatMoney(hall.price)} per event` : 'Rates on enquiry'}
+              <br />
+              {hall?.amenities?.slice(0, 3).join(' · ') || 'Ridge view · stage · catering kitchen'}
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="kitchen-title">
+        <div className="shell">
+          <SectionHead
+            eyebrow="The kitchen"
+            title="Cooked from the valley."
+            titleId="kitchen-title"
+            lead="Lamb from the hills, lentils and greens from Shangla farms, tea with cardamom. The menu changes when the season does."
+            aside={
+              <Link to="/restaurant" className="link-arrow">
+                Full menu <Icon name="arrowRight" />
+              </Link>
+            }
+          />
+          <Reveal className="menu-board">
+            {featuredDishes.map((dish) => (
+              <div className="dish" key={dish._id || dish.name}>
+                <span className="dish__name">
+                  {dish.name}
+                  {dish.isSignature && <span className="dish__flag">House</span>}
+                </span>
+                <span className="dish__price">{formatMoney(dish.price)}</span>
+                <span className="dish__desc">
+                  {dish.description}
+                  {dish.category ? ` · ${CATEGORY_LABELS[dish.category] || dish.category}` : ''}
+                </span>
+              </div>
+            ))}
+            {!featuredDishes.length && (
+              <p className="ink-muted">
+                The kitchen is writing this season&apos;s menu. Call the desk for what is cooking today.
+              </p>
+            )}
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="section section--tight" aria-labelledby="principles-title">
+        <div className="shell">
+          <SectionHead
+            eyebrow="How we keep it"
+            title="Three rules, kept quietly."
+            titleId="principles-title"
+          />
+          <div className="principles">
+            {(about?.principles || [
+              { title: 'Quiet', body: 'No piped music in the corridors. No screens in the dining room. The mountain is the programme.' },
+              { title: 'Local', body: 'Produce from Shangla farms, staff from Shangla families, cedar and stone from the surrounding slopes.' },
+              { title: 'Honest', body: 'One rate card, deposits verified by hand, and no surprise charges at check-out.' },
+            ]).map((principle) => (
+              <Reveal className="principle" key={principle.title}>
+                <h3>{principle.title}</h3>
+                <p>{principle.body}</p>
+              </Reveal>
+            ))}
           </div>
         </div>
       </section>
 
-    </div>
+      <section className="cta-band">
+        <div className="shell">
+          <Reveal className="cta-band__inner">
+            <div>
+              <h2>Come up for the quiet.</h2>
+              <p>
+                Tell us when you are coming and how many of you there are. We verify the deposit by
+                hand and confirm by email — no card details on this site, no automated capture.
+              </p>
+            </div>
+            <div className="cta-band__actions">
+              <Link to="/booking" className="btn btn--pine">
+                Reserve a room <Icon name="arrowRight" />
+              </Link>
+              <a href="tel:03481093662" className="btn btn--ghost">
+                <Icon name="phone" /> Call the desk
+              </a>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+    </>
   );
 }

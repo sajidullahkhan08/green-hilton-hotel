@@ -1,101 +1,108 @@
 const nodemailer = require('nodemailer');
+const { env } = require('../config/env');
+const escapeHtml = require('./escapeHtml');
 
-// Email notification
-const sendEmail = async (options) => {
-  try {
-    // Check if SMTP is configured
-    if (!process.env.SMTP_EMAIL || process.env.SMTP_EMAIL === 'sajiidullahkhan0348@gmail.com') {
-      console.log('📧 [EMAIL STUB] To:', options.email);
-      console.log('📧 [EMAIL STUB] Subject:', options.subject);
-      console.log('📧 [EMAIL STUB] Message:', options.message);
-      return { success: true, stub: true };
-    }
+let transporter = null;
 
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: process.env.SMTP_PORT,
-      auth: {
-        user: process.env.SMTP_EMAIL,
-        pass: process.env.SMTP_PASSWORD,
-      },
+const getTransporter = () => {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: env.smtp.host,
+      port: env.smtp.port,
+      secure: env.smtp.port === 465,
+      auth: { user: env.smtp.user, pass: env.smtp.password },
     });
+  }
+  return transporter;
+};
 
-    const mailOptions = {
-      from: `${process.env.FROM_NAME} <${process.env.FROM_EMAIL}>`,
-      to: options.email,
-      subject: options.subject,
-      html: options.message,
-    };
+const sendEmail = async ({ to, subject, html, text = '' }) => {
+  if (!env.emailEnabled) {
+    if (!env.isTest) console.log(`[email:stub] to=${to} subject=${subject}`);
+    return { stubbed: true };
+  }
 
-    await transporter.sendMail(mailOptions);
-    return { success: true };
+  try {
+    await getTransporter().sendMail({
+      from: `"${env.smtp.fromName}" <${env.smtp.fromEmail}>`,
+      to,
+      subject,
+      html,
+      text: text || html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    });
+    return { sent: true };
   } catch (error) {
-    console.error('Email error:', error);
-    return { success: false, error };
+    console.error(`[email] could not send "${subject}" to ${to}: ${error.message}`);
+    return { sent: false, error: error.message };
   }
 };
 
-// SMS notification (stub)
-const sendSMS = async (phone, message) => {
-  console.log('📱 [SMS STUB] To:', phone);
-  console.log('📱 [SMS STUB] Message:', message);
-  return { success: true, stub: true };
-};
+const formatMoney = (value) => `PKR ${Number(value || 0).toLocaleString('en-PK')}`;
 
-// Booking confirmation notification
+const formatDate = (value) =>
+  new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const shell = (title, bodyHtml) => `
+  <div style="font-family:Georgia,'Times New Roman',serif;color:#1E241F;line-height:1.6;max-width:560px">
+    <p style="font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#55605A;margin:0 0 8px">
+      Green Hilton Hotel · Shangla Top
+    </p>
+    <h1 style="font-size:22px;margin:0 0 16px">${escapeHtml(title)}</h1>
+    ${bodyHtml}
+    <p style="margin-top:24px;font-size:13px;color:#55605A">
+      ${escapeHtml(env.hotel.phone)} · ${escapeHtml(env.hotel.address)}
+    </p>
+  </div>
+`;
+
+const bookingRow = (label, value) => `
+  <tr>
+    <td style="padding:6px 0;color:#55605A;font-size:14px">${escapeHtml(label)}</td>
+    <td style="padding:6px 0;font-size:14px;text-align:right">${escapeHtml(value)}</td>
+  </tr>
+`;
+
 const notifyBookingConfirmed = async (booking) => {
-  const emailMsg = `
-    <h2>Booking Confirmed! 🎉</h2>
-    <p>Dear ${booking.guestName},</p>
-    <p>Your booking at <strong>Green Hilton Hotel</strong> has been confirmed!</p>
-    <ul>
-      <li><strong>Check-in:</strong> ${new Date(booking.checkIn).toLocaleDateString()}</li>
-      <li><strong>Check-out:</strong> ${new Date(booking.checkOut).toLocaleDateString()}</li>
-      <li><strong>Total:</strong> PKR ${booking.totalPrice}</li>
-      <li><strong>Status:</strong> Confirmed ✅</li>
-    </ul>
-    <p>We look forward to hosting you at Shangla Top!</p>
-    <p>— Green Hilton Hotel Team</p>
-  `;
+  const html = shell('Your stay is confirmed', `
+    <p>Dear ${escapeHtml(booking.guestName)},</p>
+    <p>We have verified your deposit and confirmed your booking. Your reference is
+      <strong>${escapeHtml(booking.code)}</strong>.</p>
+    <table style="width:100%;border-collapse:collapse;border-top:1px solid #C8CFC4;border-bottom:1px solid #C8CFC4;margin:16px 0">
+      ${bookingRow('Arrival', formatDate(booking.checkIn))}
+      ${bookingRow('Departure', formatDate(booking.checkOut))}
+      ${bookingRow('Guests', String(booking.guests))}
+      ${bookingRow('Total', formatMoney(booking.totalPrice))}
+      ${bookingRow('Deposit received', formatMoney(booking.depositAmount))}
+    </table>
+    <p>Please carry the CNIC used for this booking at check-in. If your plans change, reply to this email and we will help.</p>
+  `);
 
-  await sendEmail({
-    email: booking.guestEmail,
-    subject: 'Booking Confirmed - Green Hilton Hotel',
-    message: emailMsg,
-  });
-
-  await sendSMS(
-    booking.guestPhone,
-    `Your booking at Green Hilton Hotel is CONFIRMED! Check-in: ${new Date(booking.checkIn).toLocaleDateString()}. See you soon!`
-  );
+  return sendEmail({ to: booking.guestEmail, subject: `Booking ${booking.code} confirmed — Green Hilton Hotel`, html });
 };
 
-// Booking rejection notification
 const notifyBookingRejected = async (booking) => {
-  const emailMsg = `
-    <h2>Booking Update</h2>
-    <p>Dear ${booking.guestName},</p>
-    <p>Unfortunately, your booking at Green Hilton Hotel could not be confirmed.</p>
-    <p><strong>Reason:</strong> ${booking.rejectionReason || 'Payment verification failed'}</p>
-    <p>Please contact us at 03481093662 for assistance.</p>
-    <p>— Green Hilton Hotel Team</p>
-  `;
+  const html = shell('We could not confirm this booking', `
+    <p>Dear ${escapeHtml(booking.guestName)},</p>
+    <p>We were unable to verify the deposit for booking <strong>${escapeHtml(booking.code)}</strong>.</p>
+    <p><strong>Reason:</strong> ${escapeHtml(booking.rejectionReason || 'Payment could not be verified')}</p>
+    <p>Your money has not been captured by the hotel. Please contact us at ${escapeHtml(env.hotel.phone)} and we will help you rebook or resolve the payment.</p>
+  `);
 
-  await sendEmail({
-    email: booking.guestEmail,
-    subject: 'Booking Update - Green Hilton Hotel',
-    message: emailMsg,
-  });
+  return sendEmail({ to: booking.guestEmail, subject: `Update on booking ${booking.code} — Green Hilton Hotel`, html });
+};
 
-  await sendSMS(
-    booking.guestPhone,
-    `Green Hilton Hotel: Your booking could not be confirmed. Reason: ${booking.rejectionReason || 'Payment issue'}. Contact: 03481093662`
-  );
+const notifyBookingCancelled = async (booking) => {
+  const html = shell('Booking cancelled', `
+    <p>Dear ${escapeHtml(booking.guestName)},</p>
+    <p>Booking <strong>${escapeHtml(booking.code)}</strong> has been cancelled. If this was not expected, contact us at ${escapeHtml(env.hotel.phone)}.</p>
+  `);
+
+  return sendEmail({ to: booking.guestEmail, subject: `Booking ${booking.code} cancelled — Green Hilton Hotel`, html });
 };
 
 module.exports = {
   sendEmail,
-  sendSMS,
   notifyBookingConfirmed,
   notifyBookingRejected,
+  notifyBookingCancelled,
 };

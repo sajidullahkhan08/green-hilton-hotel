@@ -1,21 +1,11 @@
-const authorize = (...roles) => {
-  return (req, res, next) => {
-    if (!req.user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Not authenticated',
-      });
-    }
+const AppError = require('../utils/AppError');
 
-    if (!roles.includes(req.user.role)) {
-      return res.status(403).json({
-        success: false,
-        message: `Role '${req.user.role}' is not authorized to access this route`,
-      });
-    }
-
-    next();
-  };
+const authorize = (...roles) => (req, res, next) => {
+  if (!req.user) return next(AppError.unauthorized());
+  if (!roles.includes(req.user.role)) {
+    return next(AppError.forbidden('Your role does not allow this action'));
+  }
+  next();
 };
 
 module.exports = { authorize };

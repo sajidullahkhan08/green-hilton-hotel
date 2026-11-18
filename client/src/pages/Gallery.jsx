@@ -1,72 +1,183 @@
-import { useState, useEffect } from 'react';
-import API from '../api';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import API, { getErrorMessage } from '../api';
+import usePageTitle from '../hooks/usePageTitle';
+import EmptyState from '../components/ui/EmptyState';
+import Icon from '../components/ui/Icon';
+import Lightbox from '../components/ui/Lightbox';
+import PageLoader from '../components/ui/Loader';
 
-const categories = ['all', 'rooms', 'restaurant', 'hall', 'exterior', 'views', 'other'];
+const CATEGORY_LABELS = {
+  rooms: 'Rooms',
+  restaurant: 'Kitchen',
+  hall: 'Hall',
+  exterior: 'The house',
+  views: 'The valley',
+  other: 'Around the house',
+};
 
 export default function Gallery() {
+  usePageTitle('Gallery');
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
-  const [lightbox, setLightbox] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(null);
 
   useEffect(() => {
-    const fetchGallery = async () => {
-      try {
-        const params = filter !== 'all' ? { category: filter } : {};
-        const { data } = await API.get('/gallery', { params });
-        setImages(data.data);
-      } catch (err) { console.error(err); }
-      setLoading(false);
+    let cancelled = false;
+
+    API.get('/gallery')
+      .then(({ data }) => {
+        if (!cancelled) setImages(data.data || []);
+      })
+      .catch((requestError) => {
+        if (!cancelled) setError(getErrorMessage(requestError, 'The gallery could not be loaded.'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
     };
-    fetchGallery();
-  }, [filter]);
+  }, []);
+
+  const categories = useMemo(() => {
+    const present = new Set(images.map((image) => image.category).filter(Boolean));
+    return Object.keys(CATEGORY_LABELS).filter((key) => present.has(key));
+  }, [images]);
+
+  const visible = useMemo(
+    () => (filter === 'all' ? images : images.filter((image) => image.category === filter)),
+    [images, filter]
+  );
+
+  const chooseFilter = (value) => {
+    setFilter(value);
+    setLightboxIndex(null);
+  };
+
+  const lightboxImages = visible
+    .filter((image) => image.imageUrl)
+    .map((image) => ({
+      url: image.imageUrl,
+      alt: image.alt || image.caption || 'Green Hilton Hotel',
+      caption: image.caption || CATEGORY_LABELS[image.category] || 'Green Hilton Hotel',
+    }));
 
   return (
-    <div>
-      <div className="page-header">
-        <h1>Photo Gallery</h1>
-        <p>Explore the beauty of Green Hilton Hotel and Shangla Top</p>
-      </div>
-
-      <div className="container section">
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
-          {categories.map(cat => (
-            <button
-              key={cat}
-              className={`btn btn-sm ${filter === cat ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => { setFilter(cat); setLoading(true); }}
-              style={{ textTransform: 'capitalize' }}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        {loading ? (
-          <div className="spinner-overlay"><div className="spinner" /></div>
-        ) : images.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--gray-500)' }}>
-            <p>No images in gallery yet. Check back soon!</p>
+    <>
+      <header className="page-head">
+        <div className="shell page-head__inner">
+          <div>
+            <p className="eyebrow">Plates from the ridge</p>
+            <h1>The house, the hall, the weather.</h1>
+            <p className="lead page-head__lead">
+              Photographs taken on the property, in the order a guest would meet them: the climb,
+              the gate, the corridors, the view.
+            </p>
           </div>
-        ) : (
-          <div className="gallery-grid">
-            {images.map((img, i) => (
-              <div key={img._id} className="gallery-item" onClick={() => setLightbox(img)} style={{ animationDelay: `${i * 0.05}s` }}>
-                <img src={img.imageUrl} alt={img.caption || 'Gallery Image'} />
+          <div className="page-head__aside">
+            <span className="mono">Plates on file</span>
+            <strong>{String(images.length).padStart(2, '0')}</strong>
+          </div>
+        </div>
+      </header>
+
+      <section className="section">
+        <div className="shell">
+          {loading ? (
+            <PageLoader label="Collecting the plates" />
+          ) : error ? (
+            <div className="form-error" role="alert">
+              <Icon name="alert" />
+              <span>{error}</span>
+            </div>
+          ) : images.length === 0 ? (
+            <EmptyState eyebrow="Gallery" title="No photographs are on file yet.">
+              The house is easier to see in person. Book a stay and we will show you the rest.
+            </EmptyState>
+          ) : (
+            <>
+              <div className="gallery-filters" role="group" aria-label="Filter photographs">
+                <button
+                  type="button"
+                  className={`chip${filter === 'all' ? ' is-active' : ''}`}
+                  aria-pressed={filter === 'all'}
+                  onClick={() => chooseFilter('all')}
+                >
+                  Everything
+                </button>
+                {categories.map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    className={`chip${filter === category ? ' is-active' : ''}`}
+                    aria-pressed={filter === category}
+                    onClick={() => chooseFilter(category)}
+                  >
+                    {CATEGORY_LABELS[category]}
+                  </button>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-      </div>
 
-      {lightbox && (
-        <div className="modal-overlay" onClick={() => setLightbox(null)}>
-          <div onClick={e => e.stopPropagation()} style={{ maxWidth: '90vw', maxHeight: '90vh' }}>
-            <img src={lightbox.imageUrl} alt={lightbox.caption} style={{ maxWidth: '90vw', maxHeight: '85vh', objectFit: 'contain', borderRadius: 'var(--radius-lg)' }} />
-            {lightbox.caption && <p style={{ color: 'white', textAlign: 'center', marginTop: '1rem', fontSize: '1.1rem' }}>{lightbox.caption}</p>}
+              <div className="gallery-grid">
+                {visible.map((image, index) => {
+                  const lightboxPosition = visible
+                    .slice(0, index)
+                    .filter((entry) => entry.imageUrl).length;
+                  return (
+                    <button
+                      type="button"
+                      className="gallery-item"
+                      key={image._id}
+                      onClick={() => setLightboxIndex(lightboxPosition)}
+                      aria-label={`Open photo: ${image.caption || image.alt || CATEGORY_LABELS[image.category] || 'Hotel photograph'}`}
+                    >
+                      <img
+                        src={image.imageUrl}
+                        alt={image.alt || image.caption || ''}
+                        loading={index < 4 ? 'eager' : 'lazy'}
+                      />
+                      <span className="gallery-item__caption">
+                        <span>{image.caption || CATEGORY_LABELS[image.category] || 'The house'}</span>
+                        <span>{String(index + 1).padStart(2, '0')}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="section section--tight" style={{ borderTop: '1px solid var(--line)' }}>
+        <div className="shell split">
+          <div>
+            <p className="eyebrow">Better in person</p>
+            <h2 className="display-3">The photographs stop at the gate.</h2>
+          </div>
+          <div className="cluster">
+            <Link to="/booking" className="btn btn--signal">
+              Book a stay <Icon name="arrowRight" />
+            </Link>
+            <Link to="/rooms" className="btn btn--ghost">
+              See the rooms
+            </Link>
           </div>
         </div>
+      </section>
+
+      {lightboxIndex !== null && lightboxImages.length > 0 && (
+        <Lightbox
+          images={lightboxImages}
+          index={Math.min(lightboxIndex, lightboxImages.length - 1)}
+          onIndexChange={setLightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
       )}
-    </div>
+    </>
   );
 }

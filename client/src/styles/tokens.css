@@ -1,0 +1,78 @@
+/* ── Green Hilton field-guide design tokens ─────────────────────────────
+   Paper, pine, and a single survey-signal orange. Type is set in three
+   registers: Archivo for structure, Literata for reading, Plex Mono for
+   instruments and metadata. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --paper: #e7ebe3;
+  --paper-high: #f2f4ee;
+  --paper-low: #dce2d8;
+  --pine: #16231e;
+  --pine-soft: #25342c;
+  --pine-line: #3a4a41;
+  --mist: #d2dccf;
+
+  /* Ink */
+  --ink: #1e241f;
+  --ink-muted: #55605a;
+  --ink-faint: #78827b;
+
+  /* Rules */
+  --line: #c8cfc4;
+  --line-strong: #a9b2a6;
+
+  /* Signal */
+  --signal: #d4622b;
+  --signal-deep: #a8471a;
+  --signal-tint: #f6e3d6;
+
+  /* Type */
+  --font-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Literata', Georgia, 'Times New Roman', serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --step--2: 0.6875rem;
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: clamp(1.0625rem, 0.3vw + 1rem, 1.1875rem);
+  --step-2: clamp(1.25rem, 0.6vw + 1.1rem, 1.5rem);
+  --step-3: clamp(1.5rem, 1vw + 1.25rem, 1.875rem);
+  --step-4: clamp(1.875rem, 1.6vw + 1.5rem, 2.5rem);
+  --step-5: clamp(2.25rem, 2.6vw + 1.6rem, 3.25rem);
+  --step-6: clamp(2.75rem, 4vw + 1.75rem, 4.5rem);
+  --step-7: clamp(3.25rem, 6vw + 1.6rem, 6rem);
+
+  /* Space */
+  --space-1: 0.375rem;
+  --space-2: 0.75rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.25rem;
+  --space-6: 3.25rem;
+  --space-7: 5rem;
+  --space-8: 7.5rem;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --container: 1240px;
+  --container-wide: 1440px;
+
+  /* Legibility + form */
+  --measure: 62ch;
+  --radius: 2px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Elevation (kept almost flat on purpose) */
+  --shadow-float: 0 24px 60px -32px rgba(22, 35, 30, 0.55);
+  --header-height: 74px;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --header-height: 64px;
+  }
+}
