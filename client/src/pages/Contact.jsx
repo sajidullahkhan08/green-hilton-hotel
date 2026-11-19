@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import API, { getErrorMessage, getFieldErrors } from '../api';
 import usePageTitle from '../hooks/usePageTitle';
 import { useAuth } from '../context/auth';
+import { CONTACT_FALLBACK } from '../data/hotel';
 import Field from '../components/ui/Field';
 import Icon from '../components/ui/Icon';
 import PageLoader from '../components/ui/Loader';
@@ -50,7 +51,9 @@ export default function Contact() {
       .then(({ data }) => {
         if (!cancelled) setDetails(data.data?.content || null);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setDetails(CONTACT_FALLBACK);
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -128,8 +131,9 @@ export default function Contact() {
             <p className="eyebrow">Front desk · open 24 hours</p>
             <h1>A person answers, not a form.</h1>
             <p className="lead page-head__lead">
-              Call for anything urgent — the road, a late arrival, a lost bag. For dates, menus
-              and events, send a note below and the desk replies within one working day.
+              Call for anything urgent — the road, a late arrival, a lost bag. The house is at the
+              top of the hill beside the main road into Shangla. For dates, menus and events, send a
+              note below and the desk replies within one working day.
             </p>
           </div>
           <div className="page-head__aside">
@@ -181,7 +185,7 @@ export default function Contact() {
               <div className="topofield location-plate__topo" aria-hidden="true">
                 <TopoField rings={7} />
               </div>
-              <span className="location-plate__label">Shangla Top · Khyber Pakhtunkhwa</span>
+              <span className="location-plate__label">Shangla Top · beside the main road</span>
               <span className="location-plate__coord">{coordinates}</span>
             </div>
 

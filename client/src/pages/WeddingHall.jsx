@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import API, { getErrorMessage } from '../api';
+import API from '../api';
 import usePageTitle from '../hooks/usePageTitle';
+import { HALL_FALLBACK } from '../data/hotel';
 import EmptyState from '../components/ui/EmptyState';
 import Icon from '../components/ui/Icon';
 import Lightbox from '../components/ui/Lightbox';
@@ -29,7 +30,7 @@ export default function WeddingHall() {
   usePageTitle('The Ridge Hall');
   const [hall, setHall] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
   const [lightbox, setLightbox] = useState(false);
 
@@ -40,8 +41,11 @@ export default function WeddingHall() {
       .then(({ data }) => {
         if (!cancelled) setHall(data.data);
       })
-      .catch((requestError) => {
-        if (!cancelled) setError(getErrorMessage(requestError, 'The hall details could not be loaded.'));
+      .catch(() => {
+        if (!cancelled) {
+          setHall(HALL_FALLBACK);
+          setOffline(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -64,8 +68,9 @@ export default function WeddingHall() {
             <p className="eyebrow">The Ridge Hall · one event a day</p>
             <h1>One long table, one date, one family at a time.</h1>
             <p className="lead page-head__lead">
-              A stone hall with a view down the Swat valley. Weddings, walimas, aqeeqas and
-              family dinners — lit by the window wall until the evening turns blue.
+              A long hall at the top of the hill, with a wall of windows onto the valley. Weddings,
+              walimas, aqeeqas and family dinners — the Swat side in the afternoon, the Shangla
+              hills at dusk.
             </p>
           </div>
           <div className="page-head__aside">
@@ -75,7 +80,7 @@ export default function WeddingHall() {
         </div>
       </header>
 
-      {error || !hall ? (
+      {!hall ? (
         <section className="section">
           <div className="shell">
             <EmptyState
@@ -87,13 +92,22 @@ export default function WeddingHall() {
                 </Link>
               }
             >
-              {error || 'Call the front desk and we will talk you through the dates that are open.'}
+              Call the front desk and we will talk you through the dates that are open.
             </EmptyState>
           </div>
         </section>
       ) : (
         <section className="detail">
           <div className="shell">
+            {offline && (
+              <div className="notice" role="status" style={{ marginBottom: '1.5rem' }}>
+                <Icon name="info" />
+                <span>
+                  Live hall details are unavailable. Showing the hall record and photographs saved
+                  with the site; confirm dates with the desk.
+                </span>
+              </div>
+            )}
             <div className="detail__grid">
               <div>
                 {images.length ? (

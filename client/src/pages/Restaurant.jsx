@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import API, { getErrorMessage } from '../api';
+import API from '../api';
 import usePageTitle from '../hooks/usePageTitle';
+import { MENU_FALLBACK } from '../data/hotel';
 import Icon from '../components/ui/Icon';
 import { LoadingBlock } from '../components/ui/Loader';
 import Reveal from '../components/ui/Reveal';
@@ -24,7 +25,7 @@ export default function Restaurant() {
   usePageTitle('The kitchen');
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,8 +34,11 @@ export default function Restaurant() {
       .then(({ data }) => {
         if (!cancelled) setItems(data.data || []);
       })
-      .catch((requestError) => {
-        if (!cancelled) setError(getErrorMessage(requestError, 'The menu could not be loaded.'));
+      .catch(() => {
+        if (!cancelled) {
+          setItems(MENU_FALLBACK);
+          setOffline(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -59,8 +63,8 @@ export default function Restaurant() {
             <p className="eyebrow">The kitchen · open 7:00 – 23:00</p>
             <h1>What the valley gives, cooked plainly.</h1>
             <p className="lead page-head__lead">
-              No imported produce, no freezer. The menu follows the season: apricots in June,
-              maize in August, walnuts through the winter. Tea is poured all day.
+              Produce from Shangla farms, lamb from the hills, apricots in June, maize in August
+              and walnuts through the winter. Tea is poured all day.
             </p>
           </div>
           <div className="page-head__aside">
@@ -84,13 +88,14 @@ export default function Restaurant() {
 
       <section className="section">
         <div className="shell">
+          {offline && !loading && (
+            <div className="notice" role="status" style={{ marginBottom: '1.5rem' }}>
+              <Icon name="info" />
+              <span>Live menu data is unavailable. Showing the menu saved with the site.</span>
+            </div>
+          )}
           {loading ? (
             <LoadingBlock label="Laying the table" />
-          ) : error ? (
-            <div className="form-error" role="alert">
-              <Icon name="alert" />
-              <span>{error}</span>
-            </div>
           ) : sections.length === 0 ? (
             <p className="ink-muted">The menu is being updated. Call the desk and we will tell you what is cooking.</p>
           ) : (
@@ -99,7 +104,7 @@ export default function Restaurant() {
                 <p className="eyebrow">Note from the kitchen</p>
                 <h2>Cooked for the house, not for a photograph.</h2>
                 <p>
-                  Breakfast comes with the room: eggs, paratha, honey from the ridge, and tea
+                  Breakfast comes with the room: eggs, paratha, honey from the hills, and tea
                   strong enough to wake the valley. Lunch and dinner are ordered from this card.
                 </p>
                 <p>

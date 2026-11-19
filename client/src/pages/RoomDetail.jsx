@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import API, { getErrorMessage } from '../api';
 import usePageTitle from '../hooks/usePageTitle';
+import { ROOMS_FALLBACK } from '../data/hotel';
 import { addDaysInput, formatDateRange, formatMoney, todayInput } from '../utils/format';
 import EmptyState from '../components/ui/EmptyState';
 import Field from '../components/ui/Field';
@@ -16,6 +17,7 @@ export default function RoomDetail() {
   const [room, setRoom] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const [dates, setDates] = useState({
@@ -42,7 +44,16 @@ export default function RoomDetail() {
           setDates((current) => ({ ...current, guests: String(Math.min(2, data.data.capacity || 2)) }));
         }
       } catch (requestError) {
-        if (!cancelled) setError(getErrorMessage(requestError, 'That room could not be found.'));
+        if (!cancelled) {
+          const localRoom = ROOMS_FALLBACK.find((entry) => entry._id === id);
+          if (localRoom) {
+            setRoom(localRoom);
+            setOffline(true);
+            setDates((current) => ({ ...current, guests: String(Math.min(2, localRoom.capacity || 2)) }));
+          } else {
+            setError(getErrorMessage(requestError, 'That room could not be found.'));
+          }
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -138,9 +149,15 @@ export default function RoomDetail() {
                     </span>
                   </div>
                 </div>
-                <Link to={bookingLink()} className="btn btn--signal">
-                  Reserve these dates <Icon name="arrowRight" />
-                </Link>
+                {offline ? (
+                  <a href="tel:03481093662" className="btn btn--signal">
+                    Call the desk <Icon name="phone" />
+                  </a>
+                ) : (
+                  <Link to={bookingLink()} className="btn btn--signal">
+                    Reserve these dates <Icon name="arrowRight" />
+                  </Link>
+                )}
               </div>
 
               {images.length ? (
@@ -253,6 +270,18 @@ export default function RoomDetail() {
                   <span className="plaque plaque--signal">25% deposit</span>
                 </div>
 
+                {offline && (
+                  <div className="notice" role="status">
+                    <Icon name="info" />
+                    <span>
+                      Live availability is unavailable. These details and photographs are saved
+                      with the site; call the desk to hold a date.
+                    </span>
+                  </div>
+                )}
+
+                {!offline && (
+                  <>
                 <form className="booking-panel__form" onSubmit={runCheck}>
                   <div className="booking-panel__row">
                     <Field label="Arrive" htmlFor="detail-checkin">
@@ -325,6 +354,8 @@ export default function RoomDetail() {
                 >
                   Continue to booking
                 </Link>
+                  </>
+                )}
                 <p className="booking-panel__fine">
                   No card details are taken here. You send a deposit receipt with the request and we
                   verify it by hand before confirming.

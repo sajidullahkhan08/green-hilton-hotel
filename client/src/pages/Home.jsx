@@ -3,6 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import API from '../api';
 import usePageTitle from '../hooks/usePageTitle';
+import {
+  HERO_FALLBACK,
+  ROOMS_FALLBACK,
+  HALL_FALLBACK,
+  MENU_FALLBACK,
+  ABOUT_FALLBACK,
+} from '../data/hotel';
 import { addDaysInput, formatMoney, todayInput } from '../utils/format';
 import Field from '../components/ui/Field';
 import Icon from '../components/ui/Icon';
@@ -32,6 +39,7 @@ export default function Home() {
   const [about, setAbout] = useState(null);
   const [slide, setSlide] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
   const [dates, setDates] = useState({
     checkIn: addDaysInput(7),
     checkOut: addDaysInput(9),
@@ -53,14 +61,25 @@ export default function Home() {
 
       if (cancelled) return;
 
+      const failed = [overviewRes, roomsRes, hallRes, menuRes, aboutRes, slidesRes].some(
+        (result) => result.status === 'rejected'
+      );
+      setOffline(failed);
+
       if (overviewRes.status === 'fulfilled') setOverview(overviewRes.value.data.data);
       if (roomsRes.status === 'fulfilled') setRooms(roomsRes.value.data.data || []);
+      else setRooms(ROOMS_FALLBACK);
       if (hallRes.status === 'fulfilled') setHall(hallRes.value.data.data);
+      else setHall(HALL_FALLBACK);
       if (menuRes.status === 'fulfilled') setMenu(menuRes.value.data.data || []);
+      else setMenu(MENU_FALLBACK);
       if (aboutRes.status === 'fulfilled') setAbout(aboutRes.value.data.data?.content || null);
+      else setAbout(ABOUT_FALLBACK);
       if (slidesRes.status === 'fulfilled') {
         const withImage = (slidesRes.value.data.data || []).find((item) => item.imageUrl);
-        setSlide(withImage || null);
+        setSlide(withImage || HERO_FALLBACK);
+      } else {
+        setSlide(HERO_FALLBACK);
       }
       setLoading(false);
     };
@@ -94,6 +113,8 @@ export default function Home() {
   };
 
   const heroTitle = slide?.title;
+  const heroImage = slide?.imageUrl || HERO_FALLBACK.imageUrl;
+  const heroImageAlt = slide?.caption || HERO_FALLBACK.caption;
   const facts = [
     { value: overview?.rooms != null ? String(overview.rooms).padStart(2, '0') : '04', label: 'Rooms in the house' },
     { value: overview?.lowestRoomRate ? formatMoney(overview.lowestRoomRate) : 'PKR 11,500', label: 'Lowest room, per night' },
@@ -107,14 +128,13 @@ export default function Home() {
         <div className="topofield hero__topo" aria-hidden="true">
           <TopoField />
         </div>
-        {slide?.imageUrl && (
-          <>
-            <div className="hero__media">
-              <img src={slide.imageUrl} alt={slide.caption || 'The ridge at Shangla Top'} fetchPriority="high" />
-            </div>
-            <div className="hero__scrim" aria-hidden="true" />
-          </>
-        )}
+        <div className="hero__media">
+          <img src={heroImage} alt={heroImageAlt} fetchPriority="high" />
+        </div>
+        <div className="hero__scrim" aria-hidden="true" />
+        <span className="hero__vertical" aria-hidden="true">
+          Field guide · Shangla Top · No. 01
+        </span>
 
         <div className="shell">
           <div className="hero__inner">
@@ -123,13 +143,13 @@ export default function Home() {
               <h1 className="hero__title" id="hero-title">
                 {heroTitle || (
                   <>
-                    A stone house <em>above the valley.</em>
+                    A hilltop house <em>between two valleys.</em>
                   </>
                 )}
               </h1>
               <p className="hero__lead">
                 {slide?.subtitle ||
-                  'Four rooms, a ridge-facing hall, and a kitchen that cooks what the valley gives. Six thousand five hundred feet above the sea, where the Karakoram foothills turn to pine.'}
+                  'At the entrance to Shangla, on top of the hill beside the main road. The Swat valley opens on one side; the Shangla hills rise on the other.'}
               </p>
               <div className="hero__actions">
                 <Link to="/booking" className="btn btn--signal btn--lg">
@@ -143,10 +163,10 @@ export default function Home() {
 
             <div className="hero__side">
               <Plaque tone="dark" />
-              <p>The house faces the ridgeline. Breakfast is served when the light arrives.</p>
-              <span className="hero__vertical" aria-hidden="true">
-                Field guide · Shangla Top · No. 01
-              </span>
+              <p>
+                From the terrace: the Swat valley on one side, the Shangla ridgeline on the other.
+                Breakfast arrives with the light.
+              </p>
             </div>
           </div>
 
@@ -224,11 +244,11 @@ export default function Home() {
         <div className="shell">
           <Reveal className="intro">
             <div className="intro__aside">
-              <p className="eyebrow">{about?.eyebrow || 'The property'}</p>
-              <h2 className="display-2">{about?.title || 'A mountain house at Shangla Top'}</h2>
+              <p className="eyebrow">{about?.eyebrow || ABOUT_FALLBACK.eyebrow}</p>
+              <h2 className="display-2">{about?.title || ABOUT_FALLBACK.title}</h2>
               <p>
-                Built by local masons in dressed stone. No piped music, no screens in the dining
-                room, one rate card and deposits verified by hand.
+                At the top of the hill, beside the main road into Shangla. One terrace, two
+                valleys, and a house that opens early.
               </p>
               <div style={{ marginTop: '1.5rem' }}>
                 <Link to="/about" className="link-arrow">
@@ -237,17 +257,13 @@ export default function Home() {
               </div>
             </div>
             <div className="intro__body">
-              {(about?.paragraphs?.length
-                ? about.paragraphs
-                : [
-                    'Green Hilton Hotel sits where the Karakoram foothills soften into pine forest — six thousand five hundred feet above the sea, with the Swat valley falling away below.',
-                    'The building was raised by local masons in dressed stone. Rooms face the ridgeline; the wedding hall opens to the same view. Breakfast is served when the light arrives.',
-                  ]
-              ).map((paragraph, index) => (
-                <p className={index === 0 ? 'lead' : 'lead'} key={paragraph.slice(0, 32)}>
-                  {paragraph}
-                </p>
-              ))}
+              {(about?.paragraphs?.length ? about.paragraphs : ABOUT_FALLBACK.paragraphs).map(
+                (paragraph) => (
+                  <p className="lead" key={paragraph.slice(0, 32)}>
+                    {paragraph}
+                  </p>
+                )
+              )}
               <Plaque className="plaque--signal" />
             </div>
           </Reveal>
@@ -260,7 +276,7 @@ export default function Home() {
             eyebrow="Rooms & rates"
             title="Four ways to sleep up here."
             titleId="rooms-title"
-            lead="Each room faces the ridge or the garden. All rates include breakfast, hot water and a fire when the cold comes in."
+            lead="Every room faces a valley — Swat on the west, the Shangla hills on the east. All rates include breakfast, hot water and a fire when the cold comes in."
             aside={
               <Link to="/rooms" className="link-arrow">
                 All rooms <Icon name="arrowRight" />
@@ -270,7 +286,14 @@ export default function Home() {
           {loading ? (
             <div className="loading-block">Reading the register…</div>
           ) : (
-            <div className="ledger">
+            <>
+              {offline && (
+                <p className="ink-muted" role="status" style={{ marginBottom: '1rem' }}>
+                  The live register is unavailable. Showing the house record and photographs
+                  saved with the site.
+                </p>
+              )}
+              <div className="ledger">
               <div className="ledger__head" aria-hidden="true">
                 <span>No.</span>
                 <span>Plate</span>
@@ -308,7 +331,8 @@ export default function Home() {
                   </span>
                 </Link>
               ))}
-            </div>
+              </div>
+            </>
           )}
         </div>
       </section>
@@ -320,10 +344,10 @@ export default function Home() {
         <div className="shell hall-band__grid">
           <Reveal className="hall-band__copy">
             <p className="eyebrow">The hall</p>
-            <h2 id="hall-title">The Ridge Hall, open to the same view.</h2>
+            <h2 id="hall-title">The Ridge Hall, open to the valley.</h2>
             <p>
               {hall?.description ||
-                'A long stone hall with a north-facing glass wall onto the ridge. Seats five hundred for dinner, or three hundred around a dance floor. Sound, lighting and a catering kitchen are part of the room.'}
+                HALL_FALLBACK.description}
             </p>
             <div className="hall-band__figure">
               <span className="hall-band__big num">{hall?.capacity || 500}</span>
@@ -348,7 +372,7 @@ export default function Home() {
             <div className="hall-band__details">
               {hall?.price ? `${formatMoney(hall.price)} per event` : 'Rates on enquiry'}
               <br />
-              {hall?.amenities?.slice(0, 3).join(' · ') || 'Ridge view · stage · catering kitchen'}
+              {hall?.amenities?.slice(0, 3).join(' · ') || HALL_FALLBACK.amenities.slice(0, 3).join(' · ')}
             </div>
           </Reveal>
         </div>
@@ -398,11 +422,7 @@ export default function Home() {
             titleId="principles-title"
           />
           <div className="principles">
-            {(about?.principles || [
-              { title: 'Quiet', body: 'No piped music in the corridors. No screens in the dining room. The mountain is the programme.' },
-              { title: 'Local', body: 'Produce from Shangla farms, staff from Shangla families, cedar and stone from the surrounding slopes.' },
-              { title: 'Honest', body: 'One rate card, deposits verified by hand, and no surprise charges at check-out.' },
-            ]).map((principle) => (
+            {(about?.principles || ABOUT_FALLBACK.principles).map((principle) => (
               <Reveal className="principle" key={principle.title}>
                 <h3>{principle.title}</h3>
                 <p>{principle.body}</p>
@@ -416,7 +436,7 @@ export default function Home() {
         <div className="shell">
           <Reveal className="cta-band__inner">
             <div>
-              <h2>Come up for the quiet.</h2>
+              <h2>Come up to the top of the road.</h2>
               <p>
                 Tell us when you are coming and how many of you there are. We verify the deposit by
                 hand and confirm by email — no card details on this site, no automated capture.

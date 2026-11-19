@@ -44,7 +44,7 @@ const env = {
     name: 'Green Hilton Hotel',
     phone: process.env.HOTEL_PHONE || '03481093662',
     email: process.env.HOTEL_EMAIL || 'reservations@greenhilton.pk',
-    address: 'Shangla Top, Shangla, Khyber Pakhtunkhwa, Pakistan',
+    address: process.env.HOTEL_ADDRESS || 'Shangla Top, at the entrance to Shangla, beside the main road, Khyber Pakhtunkhwa, Pakistan',
     coordinates: { latitude: 34.7685, longitude: 72.8381, elevation: '6,500 ft' },
   },
   uploads: {

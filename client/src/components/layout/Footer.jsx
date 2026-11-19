@@ -17,12 +17,12 @@ export default function Footer() {
         <div className="site-footer__statement">
           <div>
             <p className="eyebrow">Shangla Top · 6,500 ft</p>
-            <h2>The mountain is the programme.</h2>
+            <h2>Two valleys. One terrace.</h2>
           </div>
           <div className="site-footer__statement-aside">
             <p>
-              No piped music in the corridors. No screens in the dining room. Stone from the
-              slopes, produce from the valley, and a fire when the light goes.
+              The main road climbs into Shangla and the house sits at the top of the hill beside
+              it: the Swat valley on one side, the Shangla hills on the other.
             </p>
             <Link to="/booking" className="btn btn--signal">
               Reserve a room <Icon name="arrowRight" />
@@ -36,8 +36,8 @@ export default function Footer() {
               <Wordmark tone="dark" />
             </Link>
             <p>
-              A stone mountain house above the Swat valley, run by families from Shangla.
-              Rooms, a ridge hall and a kitchen that cooks what the season gives.
+              A hilltop house at the entrance to Shangla, beside the main road and run by families
+              from the district. Rooms, a hall and a kitchen that cooks what the season gives.
             </p>
             <Plaque tone="dark" />
           </div>
@@ -59,7 +59,6 @@ export default function Footer() {
               <li><Link to="/track">Track a booking</Link></li>
               <li><Link to="/contact">Contact the desk</Link></li>
               <li><Link to="/about">About the house</Link></li>
-              <li><Link to="/admin/login">Staff access</Link></li>
             </ul>
           </div>
 
@@ -73,7 +72,7 @@ export default function Footer() {
                 <Icon name="mail" size={13} /> reservations@greenhilton.pk
               </a>
               <span>
-                <Icon name="pin" size={13} /> Shangla Top, Khyber Pakhtunkhwa
+                <Icon name="pin" size={13} /> Shangla Top, beside the main road
               </span>
               <span>
                 <Icon name="clock" size={13} /> Reception open 24 hours

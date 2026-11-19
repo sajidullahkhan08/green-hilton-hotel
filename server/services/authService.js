@@ -40,7 +40,7 @@ const login = async ({ email, password, staffOnly }) => {
     throw AppError.forbidden('This entrance is for hotel staff. Please use the guest sign-in.');
   }
   if (!staffOnly && isStaff) {
-    throw AppError.forbidden('Staff accounts sign in through the admin entrance.');
+    throw AppError.forbidden('This account is not a guest account');
   }
 
   user.lastLoginAt = new Date();

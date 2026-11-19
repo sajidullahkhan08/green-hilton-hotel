@@ -18,7 +18,6 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [staffAccount, setStaffAccount] = useState(false);
 
   const redirectTo = location.state?.from?.pathname || '/profile';
 
@@ -30,16 +29,13 @@ export default function Login() {
     event.preventDefault();
     setSubmitting(true);
     setError('');
-    setStaffAccount(false);
 
     try {
       const account = await login({ email, password });
       toast.success(`Welcome back, ${account.name.split(' ')[0]}`);
       navigate(account.role === 'guest' ? redirectTo : '/admin', { replace: true });
     } catch (requestError) {
-      const message = getErrorMessage(requestError, 'Sign-in failed');
-      setError(message);
-      setStaffAccount(requestError.response?.status === 403 && /staff/i.test(message));
+      setError(getErrorMessage(requestError, 'Sign-in failed'));
     } finally {
       setSubmitting(false);
     }
@@ -84,14 +80,7 @@ export default function Login() {
           {error && (
             <div className="form-error" role="alert" style={{ marginBottom: '1rem' }}>
               <Icon name="alert" />
-              <span>
-                {error}{' '}
-                {staffAccount && (
-                  <Link className="text-link" to="/admin/login">
-                    Open the staff entrance
-                  </Link>
-                )}
-              </span>
+              <span>{error}</span>
             </div>
           )}
 
@@ -127,10 +116,6 @@ export default function Login() {
               <Link to="/register">Create an account</Link>
             </div>
           </form>
-
-          <p className="auth__switch">
-            Hotel staff? <Link to="/admin/login">Use the staff entrance</Link>
-          </p>
         </div>
       </div>
     </div>

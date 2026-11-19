@@ -33,7 +33,7 @@ const uploadImages = async (files, { folder, transformation, type = 'upload' }) 
 };
 
 const destroyAsset = async (publicId, type = 'upload') => {
-  if (!publicId || !env.cloudinaryEnabled) return;
+  if (!publicId || publicId.startsWith('local/') || !env.cloudinaryEnabled) return;
   try {
     await cloudinary.uploader.destroy(publicId, { invalidate: true, type });
   } catch (error) {

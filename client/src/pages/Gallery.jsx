@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import API, { getErrorMessage } from '../api';
+import API from '../api';
 import usePageTitle from '../hooks/usePageTitle';
+import { GALLERY_FALLBACK } from '../data/hotel';
 import EmptyState from '../components/ui/EmptyState';
 import Icon from '../components/ui/Icon';
 import Lightbox from '../components/ui/Lightbox';
@@ -21,6 +22,7 @@ export default function Gallery() {
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
   const [filter, setFilter] = useState('all');
   const [lightboxIndex, setLightboxIndex] = useState(null);
 
@@ -31,8 +33,12 @@ export default function Gallery() {
       .then(({ data }) => {
         if (!cancelled) setImages(data.data || []);
       })
-      .catch((requestError) => {
-        if (!cancelled) setError(getErrorMessage(requestError, 'The gallery could not be loaded.'));
+      .catch(() => {
+        if (!cancelled) {
+          setImages(GALLERY_FALLBACK);
+          setOffline(true);
+          setError('');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -71,11 +77,11 @@ export default function Gallery() {
       <header className="page-head">
         <div className="shell page-head__inner">
           <div>
-            <p className="eyebrow">Plates from the ridge</p>
-            <h1>The house, the hall, the weather.</h1>
+            <p className="eyebrow">Plates from the hilltop</p>
+            <h1>The house, the hall, the two valleys.</h1>
             <p className="lead page-head__lead">
-              Photographs taken on the property, in the order a guest would meet them: the climb,
-              the gate, the corridors, the view.
+              Photographs taken on the property, in the order a guest would meet them: the climb up
+              from the main road, the gate, the courtyard, the view.
             </p>
           </div>
           <div className="page-head__aside">
@@ -87,6 +93,12 @@ export default function Gallery() {
 
       <section className="section">
         <div className="shell">
+          {offline && !loading && (
+            <div className="notice" role="status" style={{ marginBottom: '1.5rem' }}>
+              <Icon name="info" />
+              <span>Live gallery data is unavailable. Showing the photographs saved with the site.</span>
+            </div>
+          )}
           {loading ? (
             <PageLoader label="Collecting the plates" />
           ) : error ? (

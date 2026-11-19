@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import API, { getErrorMessage } from '../api';
+import API from '../api';
 import usePageTitle from '../hooks/usePageTitle';
+import { ABOUT_FALLBACK, GALLERY_FALLBACK } from '../data/hotel';
 import Icon from '../components/ui/Icon';
 import ImagePlate from '../components/ui/ImagePlate';
 import PageLoader from '../components/ui/Loader';
@@ -14,7 +15,7 @@ export default function About() {
   const [content, setContent] = useState(null);
   const [plate, setPlate] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,14 +29,18 @@ export default function About() {
       if (cancelled) return;
 
       if (contentResult.status === 'fulfilled') {
-        setContent(contentResult.value.data.data?.content || null);
+        setContent(contentResult.value.data.data?.content || ABOUT_FALLBACK);
       } else {
-        setError(getErrorMessage(contentResult.reason, 'This page could not be loaded.'));
+        setContent(ABOUT_FALLBACK);
+        setOffline(true);
       }
 
       if (galleryResult.status === 'fulfilled') {
         const images = galleryResult.value.data.data || [];
-        setPlate(images.find((image) => image.category === 'exterior' || image.category === 'views') || images[0] || null);
+        setPlate(images.find((image) => image.category === 'exterior' || image.category === 'views') || images[0] || GALLERY_FALLBACK[0]);
+      } else {
+        setPlate(GALLERY_FALLBACK[0]);
+        setOffline(true);
       }
 
       setLoading(false);
@@ -49,13 +54,13 @@ export default function About() {
 
   if (loading) return <PageLoader label="Opening the ledger" />;
 
-  if (error || !content) {
+  if (!content) {
     return (
       <section className="section">
         <div className="shell stack">
           <p className="eyebrow">The property</p>
           <h1 className="display-4">The house is here. The page is not.</h1>
-          <p className="ink-muted">{error || 'This page could not be loaded right now.'}</p>
+          <p className="ink-muted">This page could not be loaded right now.</p>
           <Link to="/" className="btn btn--pine" style={{ justifySelf: 'start' }}>
             Back to the house
           </Link>
@@ -82,6 +87,15 @@ export default function About() {
         </div>
       </header>
 
+      {offline && (
+        <div className="shell" style={{ paddingTop: '1.5rem' }}>
+          <div className="notice" role="status">
+            <Icon name="info" />
+            <span>Live page data is unavailable. Showing the house record saved with the site.</span>
+          </div>
+        </div>
+      )}
+
       <section className="section">
         <div className="shell">
           <div className="about-grid">
@@ -95,10 +109,10 @@ export default function About() {
 
               <div className="about-quote" style={{ marginTop: 'clamp(2rem, 5vw, 3.5rem)' }}>
                 <blockquote>
-                  “We built the house where the mule track crossed the ridge. Guests still arrive
-                  the same way the light does — slowly, and from the west.”
+                  “The road comes up from the valley and the house sits at the top of it. Guests
+                  arrive from the main road; the light arrives from the other side.”
                 </blockquote>
-                <cite>The founding family · Shangla</cite>
+                <cite>The house on the hill · Shangla</cite>
               </div>
             </div>
 
@@ -125,7 +139,7 @@ export default function About() {
           <div className="shell">
             <SectionHead
               eyebrow="How the house is run"
-              title="Three rules, kept since the first winter."
+              title="Three things the house keeps to."
             />
             <div className="principles">
               {principles.map((principle) => (

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import API, { getErrorMessage } from '../api';
+import API from '../api';
 import usePageTitle from '../hooks/usePageTitle';
+import { ROOMS_FALLBACK } from '../data/hotel';
 import { formatMoney } from '../utils/format';
 import EmptyState from '../components/ui/EmptyState';
 import Field from '../components/ui/Field';
@@ -34,6 +35,7 @@ export default function Rooms() {
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -46,10 +48,15 @@ export default function Rooms() {
       try {
         const query = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
         const { data } = await API.get('/rooms', { params: query, signal: controller.signal });
-        if (!cancelled) setRooms(data.data || []);
+        if (!cancelled) {
+          setRooms(data.data || []);
+          setOffline(false);
+        }
       } catch (requestError) {
         if (!cancelled && requestError.name !== 'CanceledError') {
-          setError(getErrorMessage(requestError));
+          setRooms(ROOMS_FALLBACK);
+          setOffline(true);
+          setError('');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -186,6 +193,16 @@ export default function Rooms() {
               <span>
                 Dates carried from the front page: {stay.checkIn} to {stay.checkOut || '—'}
                 {stay.guests ? `, ${stay.guests} guests` : ''}. They will follow you into the booking form.
+              </span>
+            </div>
+          )}
+
+          {offline && (
+            <div className="notice" role="status" style={{ marginBottom: '1.5rem' }}>
+              <Icon name="info" />
+              <span>
+                The live register is unavailable. Showing the rooms and photographs saved with the
+                site; verify rates at the desk before booking.
               </span>
             </div>
           )}

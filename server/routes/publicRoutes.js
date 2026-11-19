@@ -129,14 +129,14 @@ router.get('/hero-slides', asyncHandler(async (req, res) => {
 const DEFAULT_CONTENT = {
   about: {
     eyebrow: 'The property',
-    title: 'A mountain house at Shangla Top',
+    title: 'A hilltop house at the entrance to Shangla',
     paragraphs: [
-      'Green Hilton Hotel sits where the Karakoram foothills soften into pine forest — six thousand five hundred feet above the sea, with the Swat valley falling away below.',
-      'The building was raised by local masons in dressed stone. Rooms face the ridgeline; the wedding hall opens to the same view. Breakfast is served when the light arrives.',
+      'Green Hilton Hotel stands at the top of the hill where the main road comes up into Shangla. To one side the Swat valley opens out; to the other, the hills and mountains of Shangla rise ridge behind ridge.',
+      'It is a working house on the road: families break their journey here, wedding parties fill the hall, and guests stay for the mornings. The terrace faces both valleys. Breakfast arrives with the light.',
     ],
     principles: [
-      { title: 'Quiet', body: 'No piped music in the corridors. No screens in the dining room. The mountain is the programme.' },
-      { title: 'Local', body: 'Produce from Shangla farms, staff from Shangla families, cedar and stone from the surrounding slopes.' },
+      { title: 'Two views', body: 'Every window chooses a side — the Swat valley on the west, the Shangla hills on the east.' },
+      { title: 'Local', body: 'Produce from Shangla farms, staff from Shangla families, and work given to the masons and carpenters of the district.' },
       { title: 'Honest', body: 'One rate card, deposits verified by hand, and no surprise charges at check-out.' },
     ],
   },
